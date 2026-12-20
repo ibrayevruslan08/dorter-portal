@@ -258,7 +258,19 @@ h1 i,h2 i{font-weight:500;color:var(--gold)}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:9px;height:9px;border-radius:50%}
 .b-dep{background:#F5E2BF}.b-down{background:var(--gold)}.b-pre,.b-inst{background:#B07A22}.b-post{background:#6E6A63}
-.sched summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--goldd);padding:8px 0}
+.sched{margin:16px 0 6px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.sched summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#fff;background:var(--deep);padding:12px 16px}
+.sched summary::-webkit-details-marker{display:none}
+.sched summary::before{content:'';width:8px;height:8px;border-right:2px solid var(--goldl);border-bottom:2px solid var(--goldl);transform:rotate(-45deg);transition:transform .15s;flex:none}
+.sched[open] summary::before{transform:rotate(45deg)}
+.sched table.st{font-size:13.5px}
+.sched table.st th:first-child,.sched table.st td:first-child{padding-left:14px}
+.sched table.st th:last-child,.sched table.st td:last-child{padding-right:14px}
+.sched table.st tr.k-dep td,.sched table.st tr.k-down td{background:rgba(0,0,0,.025)}
+.sched table.st tr.k-post td:first-child{box-shadow:inset 3px 0 0 var(--goldl)}
+.sched table.st tfoot td{background:var(--deep);color:#fff;padding:10px 8px}
+.sched table.st tfoot td:first-child{padding-left:14px}
+@media (max-width:560px){.sched summary{font-size:14px;padding:11px 12px}.sched table.st{font-size:12.5px}.sched table.st th,.sched table.st td{padding:7px 5px}.sched table.st th{letter-spacing:.02em}.sched table.st th:first-child,.sched table.st td:first-child{padding-left:10px;white-space:nowrap}.sched table.st th:nth-child(4),.sched table.st td:nth-child(4){display:none}.sched table.st tfoot td:first-child{padding-left:10px}}
 table.st,table.ut{width:100%;border-collapse:collapse;font-size:13.5px}
 table.st th,table.ut th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line)}
 table.st td,table.ut td{padding:8px;border-bottom:1px solid var(--p2);vertical-align:top}
