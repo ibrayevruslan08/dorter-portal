@@ -258,7 +258,7 @@ h1 i,h2 i{font-weight:500;color:var(--gold)}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:9px;height:9px;border-radius:50%}
 .b-dep{background:#F5E2BF}.b-down{background:var(--gold)}.b-pre,.b-inst{background:#B07A22}.b-post{background:#6E6A63}
-.sched{margin:16px 0 6px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.sched{margin:16px 0 6px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);overflow:hidden}
 .sched summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#fff;background:var(--deep);padding:12px 16px}
 .sched summary::-webkit-details-marker{display:none}
 .sched summary::before{content:'';width:8px;height:8px;border-right:2px solid var(--goldl);border-bottom:2px solid var(--goldl);transform:rotate(-45deg);transition:transform .15s;flex:none}
@@ -266,7 +266,7 @@ h1 i,h2 i{font-weight:500;color:var(--gold)}
 .sched table.st{font-size:13.5px}
 .sched table.st th:first-child,.sched table.st td:first-child{padding-left:14px}
 .sched table.st th:last-child,.sched table.st td:last-child{padding-right:14px}
-.sched table.st tr.k-dep td,.sched table.st tr.k-down td{background:rgba(0,0,0,.025)}
+.sched table.st tr.k-dep td,.sched table.st tr.k-down td{background:rgba(255,255,255,.04)}
 .sched table.st tr.k-post td:first-child{box-shadow:inset 3px 0 0 var(--goldl)}
 .sched table.st tfoot td{background:var(--deep);color:#fff;padding:10px 8px}
 .sched table.st tfoot td:first-child{padding-left:14px}
@@ -662,3 +662,6 @@ a.k:hover{border-color:var(--lime)}
 .kplang>span{display:block;font-size:12.5px;color:var(--mut);margin-bottom:8px;font-weight:500}
 .kp-l,.kp-r{min-width:0}
 @media (max-width:640px){.kplang .seg{flex-wrap:wrap;overflow:visible;margin:0;padding:0}}
+.sched table.st th{background:var(--p2)}
+.ex-o .seg{flex-wrap:wrap;max-width:100%;overflow:visible;margin:0;padding:0}
+.ex-o .seg button{white-space:normal}
