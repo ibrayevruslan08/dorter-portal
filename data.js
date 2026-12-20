@@ -2,7 +2,7 @@
 window.CC = {
   updated: '2026-12-19',
   /* Google Apps Script web-app URL (see backend/SETUP.md). */
-  api: '',
+  api: 'https://script.google.com/macros/s/AKfycbxnU0YIH22nL_B8OKR417o2htZsm-M6uxs50Eiph-djkKS1JDhbXq3UIy4vurA8IbGuMg/exec',
   company: {
     name: 'Dörter Construction',
     tag: '4ER Group of Companies · застройщик Северного Кипра с 2010 года',
