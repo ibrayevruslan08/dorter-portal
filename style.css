@@ -665,3 +665,14 @@ a.k:hover{border-color:var(--lime)}
 .sched table.st th{background:var(--p2)}
 .ex-o .seg{flex-wrap:wrap;max-width:100%;overflow:visible;margin:0;padding:0}
 .ex-o .seg button{white-space:normal}
+
+/* dropdowns: one rounded frame; the browser's own control box and arrow are off */
+.sel select,.fl select,.ast{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23E0A23A' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;cursor:pointer;text-overflow:ellipsis}
+.sel{gap:2px;padding:0 0 0 14px;max-width:100%;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.sel select{flex:1 1 auto;min-width:0;border:0;border-radius:999px;box-shadow:none;padding:9px 31px 9px 6px}
+.sel select option,.fl select option{color:var(--ink);background:var(--card)}
+.sel:hover,.srch:hover,.sel:focus-within,.srch:focus-within{border-color:var(--gold)}
+.sel:has(select:focus-visible){box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 20%,transparent)}
+.srch input{-webkit-appearance:none;appearance:none;box-shadow:none}
+.fl select,.fl.sm select{padding-right:34px}
+.ast{padding-right:28px;background-position:right 10px center}
