@@ -146,7 +146,7 @@ async function pages(O, ME, X){
         wrap(ctx, X.planSummary(s), x, y + 156, 430, 24, {s:16, c:C.ink, lines:2});
         text(ctx, X.money(s.total), W - M - 30, y + 84, {a:'right', f:SERIF, s:34, c:C.navy});
         text(ctx, 'взнос ' + X.money(s.downTotal), W - M - 30, y + 120, {a:'right', s:17, c:C.mut});
-        if (s.n) text(ctx, instText(s, X), W - M - 30, y + 148, {a:'right', s:17, w:600, c:C.green});
+        if (s.n) text(ctx, instText(s, X), W - M - 30, y + 148, {a:'right', s:17, w:600, c:C.green, max:FX ? 262 : 0});
         y += h + 22;
       });
       if (k + per >= items.length) {
