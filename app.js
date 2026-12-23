@@ -4,6 +4,8 @@
 const D = window.CC;
 const I18 = window.CCI18N || {LANGS:[['ru', 'Русский', 'RU']], tr:s => s, lang:'ru', watch(){}, set(){}};
 const PC = v => I18.pct ? I18.pct(v) : String(v).replace('.', ',') + '%';
+/* currency of the offer: fx.js */
+const FX = window.KPFX || {init(){}, box:() => '', attr:() => '', wa:s => s};
 const kpLang = () => (OFFER && OFFER.lang) || I18.lang;
 const langSel = (cls = '') => I18.LANGS.length > 1 ? `<label class="lsel ${cls}" data-notr><span class="sr">Language</span><select data-lang aria-label="Language">${I18.LANGS.map(([k, n, c]) => `<option value="${k}"${I18.lang === k ? ' selected' : ''}>${c}</option>`).join('')}</select></label>` : '';
 const langHtml = (cls = '') => I18.LANGS.length > 1 ? `<div class="lng ${cls}" data-notr role="group" aria-label="Language">${I18.LANGS.map(([k, n, c]) => `<button type="button" data-act="lang" data-l="${k}" title="${n}" aria-pressed="${I18.lang === k}">${c}</button>`).join('')}</div>` : '';
@@ -548,7 +550,7 @@ function offerView(){
   if (!o.items.length) return head('Конструктор КП', 'Соберите коммерческое предложение для клиента') + `<div class="emptybig">${ic('calc')}<h3>В КП пока нет юнитов</h3><p>Откройте подбор, выберите юнит и настройте рассрочку — он появится здесь.</p><a class="btn gold" href="#/units">Перейти к подбору ${ic('arrow')}</a></div>`;
   const tot = offerTotal(o);
   return head('Конструктор КП', 'Без персональных данных клиента: в КП только объекты, цены и график оплаты', `<div class="vh-a"><button class="btn line" data-act="newkp">Новое КП</button></div>`) + `
-  <div class="kp">
+  <div class="kp"${FX.attr(o)}>
     <div class="kp-l">
       <section class="card"><h3>Оформление</h3>
         <div class="brandpick">
@@ -557,6 +559,7 @@ function offerView(){
         </div>
         ${o.brand === 'agent' && !ME.logo ? `<p class="hint">Загрузите логотип агентства в <a href="#/me">профиле</a> — он появится на обложке. Без него на обложке будет название агентства.</p>` : ''}
         <div class="kplang"><span>Язык КП, PDF и текста для WhatsApp</span><div class="seg" data-notr>${I18.LANGS.map(([k, n]) => `<button type="button" data-act="kplang" data-l="${k}" aria-pressed="${kpLang() === k}">${n}</button>`).join('')}</div></div>
+        ${FX.box(o)}
         <label class="fl"><span>Название КП (видите только вы)</span><input data-o="title" value="${esc(o.title)}" placeholder="Например: студии Terra Life до £120 000"></label>
         <label class="fl"><span>Комментарий для клиента (необязательно)</span><textarea data-o="note" rows="3" placeholder="Например: комплекс у моря с бассейном — удобно сдавать в аренду.">${esc(o.note)}</textarea></label>
         <div class="checks">${[['project', 'Страница о проекте'], ['plans', 'Планировки'], ['schedule', 'Полный график платежей'], ['extras', 'Дополнительные расходы (НДС, сборы)']].map(([k, n]) => `<label><input type="checkbox" data-show="${k}" ${o.show[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
@@ -599,7 +602,7 @@ function kpItem(it, i){
 /* ---------- my offers ---------- */
 function offersView(){
   return head('Мои КП', OFFERS.length ? OFFERS.length + ' ' + plural(OFFERS.length, 'предложение', 'предложения', 'предложений') : 'Сохранённые предложения появятся здесь') +
-  (OFFERS.length ? `<div class="olist">${OFFERS.map(o => `<article class="oc"><div class="oc-ph" style="background-image:url(${img(UK[o.items[0] && o.items[0].key] ? cover(UK[o.items[0].key]) : 'ar-hero', 1)})"></div><div class="oc-b"><b>${esc(offerName(o))}</b><span>${o.items.length} ${plural(o.items.length, 'объект', 'объекта', 'объектов')} · ${money(offerTotal(o))} · ${o.brand !== 'agent' ? 'с логотипом' : 'без логотипа'}</span><small>${fdate(o.updated)} · ${o.status === 'sent' ? 'отправлено' : 'черновик'}</small></div>
+  (OFFERS.length ? `<div class="olist">${OFFERS.map(o => `<article class="oc"><div class="oc-ph" style="background-image:url(${img(UK[o.items[0] && o.items[0].key] ? cover(UK[o.items[0].key]) : 'ar-hero', 1)})"></div><div class="oc-b"><b>${esc(offerName(o))}</b><span${FX.attr(o)}>${o.items.length} ${plural(o.items.length, 'объект', 'объекта', 'объектов')} · ${money(offerTotal(o))} · ${o.brand !== 'agent' ? 'с логотипом' : 'без логотипа'}</span><small>${fdate(o.updated)} · ${o.status === 'sent' ? 'отправлено' : 'черновик'}</small></div>
   <div class="oc-a"><button class="btn sm line" data-act="open" data-id="${o.id}">${ic('edit')} Открыть</button><button class="btn sm line" data-act="dup" data-id="${o.id}">${ic('copy')} Копия</button><button class="mini" data-act="del" data-id="${o.id}" title="Удалить">${ic('trash')}</button></div></article>`).join('')}</div>`
   : `<div class="emptybig">${ic('doc')}<h3>Пока нет сохранённых КП</h3><p>Соберите первое предложение в конструкторе.</p><a class="btn gold" href="#/units">Начать подбор</a></div>`);
 }
@@ -677,7 +680,7 @@ function waText(){
   L.push(''); L.push('📎 ' + T('Фото, планировки и полный график платежей — в PDF.'));
   L.push(''); L.push(T('Ваш агент') + ': *' + [ME.fn, ME.ln].filter(Boolean).join(' ') + '*' + (ME.agency ? ', ' + ME.agency : ''));
   L.push('📞 ' + ME.phone + (ME.email ? '\n✉️ ' + ME.email : ''));
-  return L.join('\n');
+  return FX.wa(L.join('\n'), OFFER, {main:x => /^💷/.test(x) || x.startsWith(T('Итого по предложению'))});
 }
 async function doPdf(){if (!storeOffer()) return; const b = await buildPdf(); if (b && await download(b)) {storeOffer('sent'); toast('PDF скачан и сохранён в «Мои КП»')}}
 let WAFILE = null;
@@ -896,6 +899,7 @@ document.addEventListener('keydown', e => {if (dlg.open && dlg._lb && dlg.classL
 
 applyStatus(STATUS);
 if (ME) loadMine(); else OFFER = blankOffer();
+FX.init({offer:() => OFFER, save:saveDraft, render(){const y = window.scrollY; render(); window.scrollTo(0, y)}, tr:x => I18.tr(x), lang:() => I18.lang, kpLang, toast});
 render();
 I18.watch();
 syncServer();

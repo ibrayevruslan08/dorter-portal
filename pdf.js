@@ -7,28 +7,31 @@ const C = {navy:'#141518', deep:'#0E0F11', gold:'#E0A23A', goldd:'#B07A22', gold
 const SERIF = 'Oswald, "Arial Narrow", Arial, sans-serif', SANS = 'Inter, "Segoe UI", Arial, sans-serif';
 const IMG = {};
 let LT = s => s; /* KP language: set per document from X.tr */
+let FX = null; /* currency of the KP (fx.js); null when the offer is in pounds */
 const load = src => !src ? Promise.resolve(null) : IMG[src] || (IMG[src] = new Promise(res => {const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src}));
 let fontsReady = null;
 const fonts = () => fontsReady || (fontsReady = (async () => {
   if (!document.fonts || !document.fonts.load) return;
-  const probe = 'Аа Яя Жж £0 ĞğŞşİı ąęłżńść ÄäÖöÜüß';
+  const probe = 'Аа Яя Жж £€$₺₸0 ĞğŞşİı ąęłżńść ÄäÖöÜüß';
   try {await Promise.race([Promise.all(['600 40px Oswald', '500 40px Oswald', '400 40px Oswald', '300 20px Inter', '400 20px Inter', '500 20px Inter', '600 20px Inter', '700 20px Inter'].map(f => document.fonts.load(f, probe))), new Promise(r => setTimeout(r, 4000))])} catch (e) {}
 })());
 const font = (ctx, w, s, fam, it) => ctx.font = (it ? 'italic ' : '') + w + ' ' + s + 'px ' + fam;
 function text(ctx, s, x, y, o = {}){
   const fam = o.f || SANS; font(ctx, o.w || (fam === SERIF ? 600 : 400), o.s || 22, fam, o.i); ctx.fillStyle = o.c || C.ink; ctx.textAlign = o.a || 'left'; ctx.textBaseline = 'alphabetic';
   s = String(s ?? ''); if (!o.raw) s = LT(s); if (o.ls) {try {ctx.letterSpacing = o.ls + 'px'} catch (e) {}}
+  if (FX && o.max) FX.fit(ctx, s, o.max, o.s || 22, z => font(ctx, o.w || (fam === SERIF ? 600 : 400), z, fam, o.i));
   if (o.max) while (ctx.measureText(s).width > o.max && s.length > 2) s = s.slice(0, -2).trimEnd() + '…';
   ctx.fillText(s, x, y); const w = ctx.measureText(s).width; try {ctx.letterSpacing = '0px'} catch (e) {} return w;
 }
 function lines(ctx, s, maxW, o = {}){
   const fam = o.f || SANS; font(ctx, o.w || (fam === SERIF ? 600 : 400), o.s || 22, fam, o.i);
   const out = []; let line = '';
-  for (const w of LT(String(s || '')).split(/\s+/).filter(Boolean)) {const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) {out.push(line); line = w} else line = t}
+  for (const w of (o.raw ? String(s || '') : LT(String(s || ''))).split(FX ? FX.sp : /\s+/).filter(Boolean)) {const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) {out.push(line); line = w} else line = t}
   if (line) out.push(line); return out;
 }
 function wrap(ctx, s, x, y, maxW, lh, o = {}){
   let L = lines(ctx, s, maxW, o);
+  if (FX && L.length > (o.lines || 99) && !o.raw && lines(ctx, FX.src(s), maxW, {...o, raw:1}).length <= o.lines) while (L.length > o.lines && o.s > 12) {o = {...o, s:o.s - .5}; L = lines(ctx, s, maxW, o)}
   if (o.lines && L.length > o.lines) {L = L.slice(0, o.lines); L[L.length - 1] = L[L.length - 1].replace(/[,.;:]?$/, '…')}
   L.forEach((l, i) => text(ctx, l, x, y + i * lh, {...o, raw:1})); return L.length * lh;
 }
@@ -51,7 +54,8 @@ const scrub = s => String(s || '').replace(/D[öo]rter Construction|D[öo]rter G
 
 async function pages(O, ME, X){
   await fonts();
-  LT = X.tr || (s => s);
+  FX = window.KPFX ? window.KPFX.pdf(O, X.tr) : null;
+  LT = FX ? FX.lt : X.tr || (s => s);
   const ig = O.brand !== 'agent', S = O.show || {};
   const items = (O.items || []).filter(i => X.UK[i.key]);
   if (!items.length) throw new Error('В КП нет юнитов');
@@ -116,6 +120,7 @@ async function pages(O, ME, X){
     ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(M, fy - 30, W - 2 * M, 1);
     figs.forEach(([l, v], i) => {const x = M + i * fw; if (i) {ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x - 18, fy, 1, 96)} text(ctx, l.toUpperCase(), x, fy + 22, {s:14, w:600, c:'rgba(255,255,255,.6)', ls:2}); text(ctx, v, x, fy + 78, {f:SERIF, s:38, c:C.goldl, max:fw - 30})});
     ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(M, HH - 170, W - 2 * M, 1);
+    if (FX) text(ctx, FX.cover(items.length === 1 ? X.money(s0.total) : X.money(items.reduce((a, i) => a + X.schedule(i.price, i.plan).total, 0)), items.length > 1), M, HH - 194, {s:17, c:'rgba(255,255,255,.78)', max:W - 2 * M, raw:1});
     const who = ME ? [ME.fn + ' ' + (ME.ln || ''), ME.role || '', ME.agency || ''].filter(Boolean).join(' · ') : '';
     text(ctx, 'Подготовил' + (who ? ': ' + who : ''), M, HH - 116, {s:20, w:500, c:'#fff', max:W - 2 * M - 220});
     text(ctx, [ME && ME.phone, ME && ME.email].filter(Boolean).join(' · '), M, HH - 84, {s:18, c:'rgba(255,255,255,.7)', max:W - 2 * M - 220});
@@ -197,6 +202,7 @@ async function pages(O, ME, X){
       /* price box */
       const bx = W - M - 380; box(ctx, bx, y - 40, 380, 170, 18, C.deep);
       text(ctx, s.disc ? 'ЦЕНА СО СКИДКОЙ' : 'ЦЕНА', bx + 30, y, {s:14, w:600, c:'rgba(255,255,255,.6)', ls:2});
+      if (FX) text(ctx, X.money(s.net), bx + 352, y, {a:'right', s:16, w:600, c:'rgba(255,255,255,.8)', raw:1});
       text(ctx, X.money(s.net), bx + 30, y + 58, {f:SERIF, s:46, c:C.goldl, max:320});
       text(ctx, s.disc ? 'по прайсу ' + X.money(s.price) + ', скидка ' + X.money(s.disc) : (s.n ? 'рассрочка: ' + instText(s, X) : 'полная оплата'), bx + 30, y + 98, {s:16, c:'rgba(255,255,255,.75)', max:330});
       /* spec + features */
@@ -252,7 +258,8 @@ async function pages(O, ME, X){
     const seg = [['dep', 'Депозит', s.dep], ['down', 'Первый взнос', s.downTotal - s.dep], ['pre', s.keysD ? 'До ключей' : 'Рассрочка', s.rows.filter(r => r.k === 'pre' || r.k === 'inst').reduce((a, r) => a + r.a, 0)], ['post', 'После ключей', s.rows.filter(r => r.k === 'post').reduce((a, r) => a + r.a, 0)]].filter(x => x[2] > .5);
     let bx = M; const bw = W - 2 * M - (seg.length - 1) * 6;
     seg.forEach(([kk, , a]) => {const w = Math.max(8, bw * a / s.total); box(ctx, bx, y, w, 22, 11, C[kk]); bx += w + 6});
-    let lx = M; seg.forEach(([kk, n, a]) => {ctx.fillStyle = C[kk]; ctx.beginPath(); ctx.arc(lx + 8, y + 58, 8, 0, 7); ctx.fill(); lx += 26 + text(ctx, n + ' ' + Math.round(a / s.total * 100) + '% · ' + X.money(a), lx + 24, y + 64, {s:16, c:C.ink}) + 30});
+    const lf = FX ? FX.row(ctx, seg.map(([, n, a]) => LT(n + ' ' + Math.round(a / s.total * 100) + '% · ' + X.money(a))), W - 2 * M - 26, 16, 56, z => font(ctx, 400, z, SANS)) : 16;
+    let lx = M; seg.forEach(([kk, n, a]) => {ctx.fillStyle = C[kk]; ctx.beginPath(); ctx.arc(lx + 8, y + 58, 8, 0, 7); ctx.fill(); lx += 26 + text(ctx, n + ' ' + Math.round(a / s.total * 100) + '% · ' + X.money(a), lx + 24, y + 64, {s:lf, c:C.ink}) + 30});
     if (s.keysD) {text(ctx, 'Передача ключей (план): ' + X.dmy(s.keysD).slice(3), M, y + 100, {s:16, w:600, c:C.navy}); y += 36}
     y += 120;
     /* schedule */
@@ -349,12 +356,13 @@ async function pages(O, ME, X){
       const tours = [...new Set(items.map(i => X.PJ[X.UK[i.key].pid]))].filter(p => p.tour);
       if (tours.length) {let tx = M; tours.forEach(p => {const w = text(ctx, '3D-тур ' + p.name + ' →', tx, py + 92, {s:18, w:600, c:C.goldl}); link(tx, py + 66, w, 34, p.tour); tx += w + 40})}
     }
+    if (FX) wrap(ctx, FX.note, M, HH - 170, W - 2 * M, 24, {s:15, c:'rgba(255,255,255,.8)', lines:2, raw:1});
     wrap(ctx, LT('Предложение носит информационный характер и не является офертой. Цены и наличие — по прайс-листу ' + (ig ? 'Dörter Construction' : 'застройщика') + ' на %D%, подтверждаются на дату сделки. Изображения — визуализации, кроме отмеченных как реальные фото.').replace('%D%', LT(p0.priceDate)), M, HH - 110, W - 2 * M, 24, {s:15, c:'rgba(255,255,255,.5)', lines:3});
   }
 
   /* footers */
   const n = out.length, foot = ig ? 'Dörter Construction · коммерческое предложение' : (ME && ME.agency ? ME.agency + ' · коммерческое предложение' : 'Коммерческое предложение');
-  out.forEach((cv, i) => {if (i === 0 || i === n - 1) return; const ctx = cv.getContext('2d'); ctx.fillStyle = C.line; ctx.fillRect(M, HH - 74, W - 2 * M, 1); text(ctx, foot + ' · ' + today, M, HH - 40, {s:15, w:500, c:C.mut, max:900}); text(ctx, (i + 1) + ' / ' + n, W - M, HH - 40, {a:'right', s:15, w:600, c:C.navy})});
+  out.forEach((cv, i) => {if (i === 0 || i === n - 1) return; const ctx = cv.getContext('2d'); ctx.fillStyle = C.line; ctx.fillRect(M, HH - 74, W - 2 * M, 1); const fw = text(ctx, foot + ' · ' + today, M, HH - 40, {s:15, w:500, c:C.mut, max:900}); if (FX) text(ctx, '· ' + FX.rate, M + fw + 6, HH - 40, {s:15, w:500, c:C.mut, raw:1}); text(ctx, (i + 1) + ' / ' + n, W - M, HH - 40, {a:'right', s:15, w:600, c:C.navy})});
   return {canvases:out, links};
 }
 
