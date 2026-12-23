@@ -1,0 +1,25 @@
+// Currency module (fx.js) without a browser: node tests/fx.test.js
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const file = path.join(__dirname, '..', 'fx.js');
+const win = {}, doc = {addEventListener(){}, querySelector:() => null};
+new Function('window', 'document', 'localStorage', 'fetch', fs.readFileSync(file, 'utf8'))(win, doc, {getItem:() => null, setItem(){}}, async () => {throw 0});
+const K = win.KPFX, n = s => String(s).replace(/[\u00a0\u202f]/g, ' ');
+const kzt = {cur:'KZT', fx:590.59, fxd:'2026-12-23'}, eur = {cur:'EUR', fx:1.1949, fxd:'2026-12-23'}, usd = {cur:'USD', fx:1.2764, fxd:'2026-12-23'}, lira = {cur:'TRY', fx:65.73, fxd:'2026-12-23'}, gbp = {cur:'GBP'};
+let k = 0; const is = (o, s, want) => {k++; assert.strictEqual(n(K.conv(s, o)), want, s)};
+is(kzt, '£\u202f150\u00a0000', '88 588 500 ₸'); is(eur, '£\u202f150\u00a0000', '€ 179 235'); is(usd, '£ 150 000', '$ 191 460'); is(lira, '£ 150 000', '₺ 9 859 500');
+is(eur, '£150,000', '€179,235'); is(kzt, '£150,000', '88,588,500 ₸'); is(eur, '150.000\u202f£', '179.235 €'); is(kzt, '170\u00a0000\u202f£', '100 400 300 ₸'); is(eur, '5000 £', '5 975 €');
+is(kzt, '24 × £ 5 000', '24 × 2 953 000 ₸'); is(kzt, 'от £ 500', 'от 295 300 ₸'); is(eur, 'A-101 170\u00a0000\u202f£', 'A-101 203 133 €');
+is(kzt, 'за £165 000–170 000 и', 'за 97 447 400–100 400 300 ₸ и'); is(eur, 'за £5 000–12 платежей', 'за €5 975–12 платежей'); is(eur, 'from £170k to £1.5m', 'from €203 100 to €1 792 000');
+is(kzt, 'за £185 000.', 'за 109 259 200 ₸.'); is(eur, '£ 150 000, 120 м²', '€ 179 235, 120 м²'); is(eur, '£ 5 000 2027', '€ 5 975 2027'); is(eur, '£ 1 250,50', '€ 1 494');
+is(kzt, '£ —', '£ —'); is(kzt, 'Скидка, £', 'Скидка, £'); is(kzt, '− £ 500 · ≈ £ 2 000', '− 295 300 ₸ · ≈ 1 181 200 ₸'); is(gbp, '£ 150 000', '£ 150 000'); is({}, '£ 150 000', '£ 150 000');
+is(kzt, K.conv('£ 150 000', kzt), '88 588 500 ₸'); is(eur, '~£ 160 000~ *£ 150 000* (−6%)', '~€ 191 184~ *€ 179 235* (−6%)'); is(eur, '£ 1 667/мес', '€ 1 992/мес'); is(kzt, '£ 0', '0 ₸'); is(eur, '£ 1 250 000', '€ 1 493 625'); is(eur, '£2.5 / m²', '€2.99 / m²');
+const t = 'Offer\n💷 Цена: *£ 150 000* (скидка £ 5 000)\n• бронь: £ 2 000 — сразу\n\n💬 бронь £ 2 000 вернём\n\n📎 PDF';
+assert.strictEqual(n(K.wa(t, {...kzt, note:'бронь £ 2 000 вернём'})), 'Offer\n💰 Цена: *88 588 500 ₸* (£ 150 000) (скидка 2 953 000 ₸)\n• бронь: 1 181 200 ₸ — сразу\n\n💱 Курс: £ 1 = 590,59 ₸ на 23.12.2026. Цена застройщика в фунтах, сумма в тенге зависит от курса на день оплаты.\n\n💬 бронь £ 2 000 вернём\n\n📎 PDF');
+assert.strictEqual(K.wa(t, gbp), t); assert.strictEqual(K.pdf(gbp), null);
+const o = {status:'draft'}; K.pick(o, 'KZT'); assert.deepStrictEqual(o, {status:'draft', cur:'KZT', fx:590.59, fxd:'2026-12-23', fxm:0});
+const sent = {cur:'KZT', fx:580, fxd:'2026-12-01', fxm:0, status:'sent'}; assert(!K.fresh(sent) && sent.fx === 580, 'a sent offer keeps its rate');
+const mine = {cur:'KZT', fx:600, fxd:'2026-12-01', fxm:1, status:'draft'}; assert(!K.fresh(mine) && mine.fx === 600, 'a typed rate stays');
+const dr = {cur:'KZT', fx:580, fxd:'2026-12-01', fxm:0, status:'draft'}; assert(K.fresh(dr) && dr.fx === 590.59, 'a draft follows the day'); K.pick(dr, 'GBP'); assert.deepStrictEqual(dr, {cur:'GBP', status:'draft'});
+console.log('OK fx.js: ' + k + ' conversions and the offer rules');
+assert.strictEqual(n(K.wa('Цена: £ 150 000 (скидка £ 5 000)', {...eur, note:''}, {plain:true, main:() => true}).split('\n')[0]), 'Цена: € 179 235 (£ 150 000) (скидка € 5 975)');
+assert.strictEqual(K.conv('£ 5', {cur:'constructor', fx:2}), '£ 5');
