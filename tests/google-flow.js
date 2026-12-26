@@ -65,7 +65,7 @@ const GSI = `window.google = {accounts:{id:{initialize(c){window.__gsi = c}, ren
 
   // languages
   for (const L of ['en', 'tr', 'pl', 'de']) {
-    const p = await mk({sub:'9' + L, email:L + '@gmail.com', given_name:'Ann', family_name:'B'}, {lang:L, w:390}); await open(p); await p.waitForSelector('.fakeg'); const cyr = () => p.evaluate(() => (document.querySelector('#dlg').innerText.match(/[А-Яа-яЁё]+/g) || []).join(' '));
+    const p = await mk({sub:'9' + L, email:L + '@gmail.com', given_name:'Ann', family_name:'B'}, {lang:L, w:390}); await open(p); await p.waitForSelector('.fakeg'); const cyr = () => p.evaluate(() => (document.querySelector('#dlg').innerText.replace(/Русский/g, '').match(/[А-Яа-яЁё]+/g) || []).join(' '));
     const l1 = await cyr(); await p.click('.fakeg'); await p.waitForSelector('[data-mode=greg]'); const l2 = await cyr(); await p.click('[data-act=gstep]'); await p.waitForSelector('[data-mode=glink]'); const l3 = await cyr();
     ok(!l1 && !l2 && !l3 && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 392, L + ': translated, fits the phone ' + l1 + l2 + l3); await p.screenshot({path:OUT + '/g-' + L + '.png'}); await p.context().close();
   }

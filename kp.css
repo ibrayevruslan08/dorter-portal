@@ -49,7 +49,7 @@ body.kp-lock{overflow:hidden}
 .drw footer{border-top:1px solid var(--line);padding:0 20px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(18,20,24,.07);background:var(--k-card)}
 .ktot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0 4px}
 .ktot span{color:var(--mut)}
-.ktot b{font:600 21px var(--serif);white-space:nowrap}
+.ktot b{font:600 21px var(--serif);font-variant-numeric:lining-nums;white-space:nowrap}
 
 /* units in the offer */
 .kus{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -154,6 +154,8 @@ body.kp-lock{overflow:hidden}
 .snd-l small{color:var(--mut);line-height:1.4}
 .snd-t summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 .snd pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.5 var(--sans);background:var(--k-soft);border-radius:12px;padding:14px;margin:4px 0;max-height:220px;overflow:auto}
+.snd-u{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:6px}
+.snd a.wide+.lnk{margin-right:20px}
 .snd-ok{width:60px;height:60px;border-radius:50%;background:var(--k-on);color:var(--k-ont);display:grid;place-items:center;margin-bottom:14px}
 .snd-ok svg{width:34px;height:34px;stroke-width:2.6}
 .snd-n{font-size:13.5px}

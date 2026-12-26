@@ -33,7 +33,7 @@ http.createServer((req, res) => {
   if (req.url.startsWith('/idtoken')) {res.writeHead(200, h); return res.end(idToken(new URL(req.url, 'http://x').searchParams))}
   if (req.url.startsWith('/setup')) {setup(); res.writeHead(200, h); return res.end(JSON.stringify({certsAsked}))}
   let b = ''; req.on('data', d => b += d); req.on('end', () => {
-    const out = req.method === 'POST' ? doPost({postData:{contents:b}}) : doGet({parameter:{}});
+    const out = req.method === 'POST' ? doPost({postData:{contents:b}}) : doGet({parameter:Object.fromEntries(new URL(req.url, 'http://x').searchParams)});
     res.writeHead(200, h); res.end(out.t);
   });
 }).listen(+process.argv[3] || 8790, () => console.log('mock up'));

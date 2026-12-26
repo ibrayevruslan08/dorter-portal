@@ -11,8 +11,8 @@ let fails = 0;
 async function run(b, T){
   const phone = T === 'phone', errs = [], ok = (c, m) => {if (!c) fails++; console.log((c ? 'OK  ' : 'FAIL') + ' ' + T + ': ' + m)};
   const c = await b.newContext({viewport:phone ? {width:390, height:844} : {width:1440, height:900}, isMobile:phone, hasTouch:phone, acceptDownloads:true, locale:'ru-RU'}); await c.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await c.route('**/data.js*', r => r.fulfill({body:data, contentType:'application/javascript'})); await c.route(/currency-api/, r => r.fulfill({json:{date:'2026-12-23', gbp:{eur:1.19, usd:1.27, try:65, kzt:590}}}));
-  await c.route(/wa\.me|t\.me|mail\.google/, r => r.fulfill({body:'app', contentType:'text/html'}));
+  await c.route('**/data.js*', r => r.fulfill({body:data, contentType:'application/javascript'})); await c.route(/accounts\.google/, r => r.abort()); await c.route(/currency-api/, r => r.fulfill({json:{date:'2026-12-23', gbp:{eur:1.19, usd:1.27, try:65, kzt:590}}}));
+  await c.route(/wa\.me|t\.me|whatsapp\.com|web\.telegram|mail\.google/, r => r.fulfill({body:'app', contentType:'text/html'}));
   /* a phone with the «Share» menu: window.__menu says what the person does in it */
   if (phone) await c.addInitScript(() => {navigator.canShare = d => !!(d && d.files); navigator.share = d => {if (window.__menu === 'cancel') return Promise.reject(new DOMException('x', 'AbortError')); if (window.__menu === 'late') {window.__menu = ''; return Promise.reject(new DOMException('x', 'NotAllowedError'))} if (window.__menu === 'broken') return Promise.reject(new DOMException('x', 'DataError')); window.__shared = {name:d.files[0].name, size:d.files[0].size, text:d.text, title:d.title}; return Promise.resolve()}});
   const p = await c.newPage(); p.on('pageerror', e => errs.push('PE ' + e.message)); p.on('console', m => {if (m.type() === 'error') errs.push('CE ' + m.text())});
@@ -67,7 +67,7 @@ async function run(b, T){
     await p.click('[data-act=dclose]'); await p.evaluate(() => window.__menu = 'broken'); const [d] = await Promise.all([p.waitForEvent('download'), p.click('.drw [data-ch=telegram]')]); await p.waitForSelector('[data-act=kp-link]'); ok(/\.pdf$/.test(d.suggestedFilename()), 'no «Share» menu: PDF is downloaded and the link is shown'); await shot('links');
     await Promise.all([c.waitForEvent('page'), p.click('[data-act=kp-link]')]); await p.waitForSelector('.snd-ok'); await p.click('[data-act=dclose]');
   } else {
-    for (const [ch, re] of [['whatsapp', /^https:\/\/wa\.me\/\?text=/], ['telegram', /^https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Fwa\.me%2F77011112233&text=/], ['email', /^https:\/\/mail\.google\.com\/mail\/\?view=cm.*su=.*body=/]]) {
+    for (const [ch, re] of [['whatsapp', /^https:\/\/(wa\.me\/\?|web\.whatsapp\.com\/send\?)text=/], ['telegram', /^https:\/\/(t\.me\/share\/url\?url=https%3A%2F%2Fwa\.me%2F77011112233&text=|web\.telegram\.org\/k\/#\?tgaddr=)/], ['email', /^https:\/\/mail\.google\.com\/mail\/\?view=cm.*su=.*body=/]]) {
       const [d] = await Promise.all([p.waitForEvent('download', {timeout:40000}), p.click(`.drw [data-ch=${ch}]`)]); await p.waitForSelector('.snd .btn.go[data-act=kp-link]'); const h = await p.getAttribute('.snd .btn.go[data-act=kp-link]', 'href'); ok(re.test(h) && /\.pdf$/.test(d.suggestedFilename()), ch + ': PDF downloads, link with the text'); if (ch !== 'email') await shot('send-' + ch); else ok((await p.getAttribute('.snd a.lnk', 'href')).startsWith('mailto:?subject='), 'any other mail program');
       await Promise.all([c.waitForEvent('page'), p.click('.snd .btn.go[data-act=kp-link]')]); await p.waitForSelector('.snd-ok'); if (ch === 'whatsapp') await shot('done'); await p.click('[data-act=dclose]'); await wait(200);
     }
