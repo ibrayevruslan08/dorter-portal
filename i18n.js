@@ -49,6 +49,9 @@
     if (q) {const h = find(q[1], L, depth + 1), t = CYR.test(q[2]) ? find(q[2], L, depth + 1) : q[2]; if (h != null && t != null) return h + ' ' + t}
     q = core.match(/^([\s\S]*?[А-Яа-яЁё][\s\S]*?) ([^\sА-Яа-яЁё]+)$/);
     if (q) {const h = find(q[1], L, depth + 1); if (h != null) return h + ' ' + q[2]}
+    // "Студия Фаза 2 · B15-5": a unit type followed by its phase and number
+    q = core.match(/^([\s\S]*?\S) (Фаза \d[\s\S]*)$/);
+    if (q) {const h = CYR.test(q[1]) ? find(q[1], L, depth + 1) : q[1], t = find(q[2], L, depth + 1); if (h != null && t != null) return h + ' ' + t}
     for (const sep of SEPS) {
       if (!core.includes(sep)) continue;
       const out = core.split(sep).map(x => CYR.test(x) ? find(x.trim(), L, depth + 1) : x);

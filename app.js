@@ -5,7 +5,7 @@ const D = window.CC;
 const I18 = window.CCI18N || {LANGS:[['ru', 'Русский', 'RU']], tr:s => s, lang:'ru', watch(){}, set(){}};
 const PC = v => I18.pct ? I18.pct(v) : String(v).replace('.', ',') + '%';
 /* currency of the offer: fx.js */
-const FX = window.KPFX || {init(){}, box:() => '', attr:() => '', wa:s => s};
+const FX = window.KPFX || {init(){}, box:() => '', attr:() => '', wa:s => s, pick(){}};
 const kpLang = () => (OFFER && OFFER.lang) || I18.lang;
 const langSel = (cls = '') => I18.LANGS.length > 1 ? `<label class="lsel ${cls}" data-notr><span class="sr">Language</span><select data-lang aria-label="Language">${I18.LANGS.map(([k, n, c]) => `<option value="${k}"${I18.lang === k ? ' selected' : ''}>${c}</option>`).join('')}</select></label>` : '';
 const langHtml = (cls = '') => I18.LANGS.length > 1 ? `<div class="lng ${cls}" data-notr role="group" aria-label="Language">${I18.LANGS.map(([k, n, c]) => `<button type="button" data-act="lang" data-l="${k}" title="${n}" aria-pressed="${I18.lang === k}">${c}</button>`).join('')}</div>` : '';
@@ -122,7 +122,6 @@ function schedule(price, p){
   return {price, disc, net, markup, total, dep, downTotal, downPct, downN, rows, inst, perInst:inst.length ? inst[0].a : 0, n:inst.length, every, keysD, n1, n2, start, end:last, months:monthsBetween(start, last), p};
 }
 const everyName = e => ({1:'ежемесячно', 2:'раз в 2 месяца', 3:'раз в квартал', 6:'раз в полгода', 12:'раз в год'})[e] || 'раз в ' + e + ' мес.';
-const instText = s => {if (!s.n) return ''; if (s.n1 && s.n2) {const a = s.inst[0].a, b = s.inst[s.inst.length - 1].a; if (Math.abs(a - b) > 1) return s.n1 + ' × ' + money(a) + ' + ' + s.n2 + ' × ' + money(b)} return s.n + ' × ' + money(s.perInst)};
 function planSummary(s){
   if (!s.inst.length) return 'Полная оплата: ' + money(s.total);
   return 'Первый взнос ' + money(s.downTotal) + ' (' + Math.round(s.downTotal / s.total * 100) + '%' + (s.downN > 1 ? ', ' + s.downN + ' частями помесячно' : '') + '), затем ' + s.inst.length + ' ' + plural(s.inst.length, 'платёж', 'платежа', 'платежей') + ' ' + everyName(s.every) + '';
@@ -153,7 +152,7 @@ let OFFERS = [];
 const blankOffer = () => ({id:uid('KP'), title:'', items:[], brand:'cc', lang:I18.lang, show:{project:true, real:true, plans:true, extras:true, schedule:true}, note:'', status:'draft', created:today(), updated:today()});
 let OFFER = null;
 const okey = () => 'dt-offers-' + (ME ? ME.phone : '');
-function loadMine(){OFFERS = store.get(okey(), []); OFFER = store.get('dt-draft-' + (ME ? ME.phone : ''), null) || blankOffer()}
+function loadMine(){OFFERS = store.get(okey(), []); OFFER = store.get('dt-draft-' + (ME ? ME.phone : ''), null) || KP.fresh()}
 const saveDraft = () => {if (ME) store.set('dt-draft-' + ME.phone, OFFER)};
 const saveOffers = () => store.set(okey(), OFFERS);
 const normPhone = s => String(s || '').replace(/[^\d+]/g, '').replace(/^00/, '+');
@@ -165,7 +164,8 @@ const API_ERR = {
   net:'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.', server:'Сервер временно недоступен. Попробуйте через минуту.',
   exists:'Этот номер уже зарегистрирован. Нажмите «Войти» и введите пароль.', not_found:'Агент с таким номером не найден. Проверьте номер или зарегистрируйтесь.',
   password:'Неверный пароль. Если забыли его, напишите администратору — он сбросит пароль.', blocked:'Доступ к порталу приостановлен. Свяжитесь с администратором.',
-  phone:'Укажите телефон полностью, с кодом страны.', fields:'Заполните имя и агентство.', auth:'Сессия устарела. Войдите ещё раз.'
+  phone:'Укажите телефон полностью, с кодом страны.', fields:'Заполните имя и агентство.', auth:'Сессия устарела. Войдите ещё раз.',
+  google:'Google не подтвердил вход. Нажмите кнопку Google ещё раз.', google_off:'Вход через Google сейчас выключен. Войдите по номеру и паролю.', google_only:'У этого кабинета нет пароля. Войдите через Google.'
 };
 async function api(action, body = {}, tries = 2){
   if (!D.api) return null;
@@ -180,7 +180,7 @@ async function api(action, body = {}, tries = 2){
 }
 const phoneKey = p => {let d = String(p || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '8') d = '7' + d.slice(1); return d};
 const errText = r => API_ERR[r && r.error] || API_ERR.server;
-function mergeOffers(phone, list){if (!Array.isArray(list)) return; const k = 'dt-offers-' + phone, loc = store.get(k, []), ids = new Set(loc.map(o => o.id)); store.set(k, [...loc, ...list.filter(o => o && !ids.has(o.id))])}
+function mergeOffers(phone, list){if (!Array.isArray(list)) return; list = KP.alive(phone, list); const k = 'dt-offers-' + phone, loc = store.get(k, []), ids = new Set(loc.map(o => o.id)); store.set(k, [...loc, ...list.filter(o => o && !ids.has(o.id))])}
 async function register(f){
   const phone = '+' + phoneKey(f.phone), hash = await sha(phoneKey(f.phone) + ':' + f.pass);
   const prof = {fn:f.fn.trim(), ln:(f.ln || '').trim(), agency:f.agency.trim(), city:(f.city || '').trim(), email:(f.email || '').trim(), phone, created:today()};
@@ -199,13 +199,63 @@ async function login(phoneIn, pass){
   if (D.api) {
     const r = await api('login', {phone, hash});
     if (!r || !r.ok) return errText(r);
-    ME = {...r.agent, phone}; store.set('dt-me', ME); mergeOffers(phone, r.offers); if (r.units) applyStatus(r.units);
-    return '';
+    signedIn(r); return '';
   }
   const u = store.get('dt-users', {})[phone];
   if (!u) return API_ERR.not_found;
   if (u.hash !== hash) return 'Неверный пароль.';
   ME = u.prof; store.set('dt-me', ME); return '';
+}
+function signedIn(r){
+  const phone = '+' + phoneKey(r.agent.phone);
+  ME = {...r.agent, phone}; store.set('dt-me', ME); mergeOffers(phone, r.offers); if (r.units) applyStatus(r.units);
+}
+
+/* ---------- sign in with Google ----------
+   The server tells the site its OAuth client ID ("status", "me"). Until it does, there is no Google button.
+   A Google account the server does not know yet goes through one more step: GOOG keeps it while the agent fills in the form (greg: new agent, glink: agent who already has a password). */
+let GID = store.get('dt-gid', ''), GOOG = null, GSI = null, GSI_ID = '';
+/* Google refuses to sign in inside the browsers built into other apps */
+const INAPP = /; wv\)|FBAN|FBAV|Instagram/.test(navigator.userAgent);
+const googleOn = () => !!(D.api && GID && !INAPP);
+function setGid(v){v = v || ''; if (v === GID) return; GID = v; store.set('dt-gid', v); googleBtn()}
+const loadGsi = () => GSI || (GSI = new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = ok;
+  s.onerror = () => {GSI = null; s.remove(); no(new Error('gsi'))}; document.head.append(s);
+}));
+async function googleBtn(){
+  const box = $('#gbox'); if (!box) return;
+  box.hidden = !googleOn(); if (box.hidden) return;
+  try {
+    await loadGsi();
+    if (GSI_ID !== GID) {google.accounts.id.initialize({client_id:GID, callback:r => googleIn(r.credential)}); GSI_ID = GID}
+    const el = $('#gbtn'); if (!el) return;
+    google.accounts.id.renderButton(el, {type:'standard', theme:'outline', size:'large', shape:'rectangular', logo_alignment:'center', text:'continue_with', locale:I18.lang, width:Math.min(400, Math.floor(el.clientWidth))});
+  } catch (e) {const b = $('#gbox'); if (b) b.hidden = true}
+}
+async function googleIn(credential){
+  const say = t => {const e = $('#autherr'); if (e) e.textContent = t; else if (t) toast(t, 5000)};
+  const box = $('#gbox'); say(''); if (box) box.classList.add('busy');
+  const r = await api('google', {credential}); if (box) box.classList.remove('busy');
+  if (r && r.ok) {signedIn(r); return welcome()}
+  if (r && r.error === 'google_new') {GOOG = {credential, ...r.profile, known:r.known, step:r.known ? 'glink' : 'greg'}; return authDlg()}
+  say(errText(r));
+}
+/* the second step; returns an error text or '' */
+async function googleFinish(fd){
+  const phone = '+' + phoneKey(fd.phone), credential = GOOG.credential;
+  const r = GOOG.step === 'greg' ? await api('googleRegister', {credential, agent:{fn:fd.fn.trim(), ln:(fd.ln || '').trim(), agency:fd.agency.trim(), city:(fd.city || '').trim(), phone}})
+    : await api('googleLink', {credential, phone, hash:await sha(phoneKey(fd.phone) + ':' + fd.pass)});
+  if (r && r.ok) {signedIn(r); return ''}
+  const err = errText(r);
+  if (r && r.error === 'google') {GOOG = null; authDlg('login')}
+  if (r && r.error === 'exists') {GOOG = {...GOOG, step:'glink', phone:fd.phone}; authDlg(); return 'Этот номер уже зарегистрирован. Введите пароль от кабинета.'}
+  return err;
+}
+function authDlg(mode){showDlg(authHtml(GOOG ? GOOG.step : mode), 'authd'); googleBtn()}
+function welcome(isNew){
+  GOOG = null; dlgClose(); loadMine(); location.hash = PENDING || '#/units'; PENDING = null; render();
+  toast(isNew ? 'Кабинет создан. Добро пожаловать!' : 'Здравствуйте, ' + ME.fn + '!');
 }
 /* unit statuses set by the admin override the price list */
 let STATUS = store.get('dt-status', {});
@@ -220,14 +270,16 @@ async function syncServer(){
   if (!D.api) return;
   if (ME && ME.token) {
     const r = await api('me', {phone:ME.phone, token:ME.token}, 1);
-    if (r && r.ok) {ME = {...ME, ...r.agent, logo:r.agent.logo || ME.logo}; store.set('dt-me', ME); mergeOffers(ME.phone, r.offers); OFFERS = store.get(okey(), []); if (applyStatus(r.units) || true) rerender()}
+    if (r && r.ok) {ME = {...ME, ...r.agent, logo:r.agent.logo || ME.logo}; store.set('dt-me', ME); mergeOffers(ME.phone, r.offers); OFFERS = store.get(okey(), []); setGid(r.google); if (applyStatus(r.units) || true) rerender()}
     else if (r && (r.error === 'auth' || r.error === 'blocked')) {toast(errText(r), 5000); logout()}
   } else {
-    const r = await api('status', {}, 1); if (r && r.ok && applyStatus(r.units)) rerender();
+    const r = await api('status', {}, 1); if (r && r.ok) {setGid(r.google); if (applyStatus(r.units)) rerender()}
   }
 }
-function rerender(){if (route().v === 'admin') return; const y = scrollY; render(); scrollTo(0, y)}
-function logout(){ME = null; store.del('dt-me'); location.hash = '#/'; render()}
+function rerender(){if (route().v !== 'admin') redraw()}
+function logout(){ME = null; store.del('dt-me'); KP.reset(); location.hash = '#/'; render()}
+/* draws the page again and stays at the same place */
+function redraw(){const y = window.scrollY; render(); window.scrollTo(0, y)}
 function saveProfile(p){
   ME = {...ME, ...p}; store.set('dt-me', ME);
   const users = store.get('dt-users', {}); if (users[ME.phone]) {users[ME.phone].prof = ME; store.set('dt-users', users)}
@@ -236,25 +288,13 @@ function saveProfile(p){
 
 /* ---------- offer ---------- */
 const inOffer = key => OFFER.items.some(i => i.key === key);
-function addToOffer(key, plan){
-  if (inOffer(key)) return;
-  const u = UK[key]; if (!u) return;
-  OFFER.items.push({key, price:u.price || 0, plan:plan ? {...plan} : planFor(u)}); OFFER.updated = today(); saveDraft(); navBadge();
-  toast('Добавлено в КП: ' + uname(u));
+/* calc: take the price and the plan from the open calculator */
+function addToOffer(key, calc){
+  const u = UK[key], c = calc && CALC && CALC.key === key ? CALC : null; if (!u || inOffer(key)) return;
+  OFFER.items.push(c ? {key, price:c.price, unf:c.unf, plan:{...c.plan}} : {key, price:u.price || 0, plan:planFor(u)});
 }
-function removeFromOffer(key){OFFER.items = OFFER.items.filter(i => i.key !== key); saveDraft(); navBadge()}
 const offerTotal = o => (o.items || []).reduce((s, i) => s + schedule(i.price, i.plan).total, 0);
 const offerName = o => o.title || (o.items || []).map(i => UK[i.key] ? typeOf(UK[i.key]).name + ' ' + ulabel(UK[i.key]) : '').filter(Boolean).join(', ') || 'Без названия';
-function storeOffer(status){
-  if (!OFFER.items.length) {toast('Добавьте в КП хотя бы один юнит'); return false}
-  OFFER.updated = today(); if (status) OFFER.status = status;
-  const i = OFFERS.findIndex(o => o.id === OFFER.id); const copy = JSON.parse(JSON.stringify(OFFER));
-  if (i >= 0) OFFERS[i] = copy; else OFFERS.unshift(copy);
-  saveOffers(); saveDraft();
-  api('saveOffer', {agentId:ME && ME.id, phone:ME && ME.phone, token:ME && ME.token, offer:copy, summary:{name:offerName(copy), total:offerTotal(copy), units:copy.items.map(x => x.key).join(', ')}}).then(r => {if (r && (r.error === 'auth' || r.error === 'blocked')) {toast(errText(r), 5000); logout()}});
-  return true;
-}
-
 /* ---------- render: landing ---------- */
 const brandHtml = light => '<a class="brand' + (light ? ' light' : '') + '" href="#/"><img src="img/' + (light ? 'logo-dt-w' : 'logo-dt') + '.png" alt="Dörter Construction"><span data-notr>' + esc(I18.tr('Портал агента')).replace(' ', ' <br>') + '</span></a>';
 function landing(){
@@ -315,38 +355,41 @@ function landing(){
 
 /* ---------- auth modal ---------- */
 function authHtml(mode){
-  const reg = mode === 'reg';
-  return `<div class="auth"><div class="auth-ph" style="background-image:url(${img(reg ? 'tl-hero' : 'ar-hero', 1)})"><div><img src="img/logo-dt-w.png" alt=""><ul><li>Актуальные цены и наличие</li><li>Калькулятор рассрочки</li><li>КП с логотипом и без</li></ul></div></div>
+  const reg = mode === 'reg', greg = mode === 'greg', glink = mode === 'glink', step2 = greg || glink, g = GOOG || {};
+  const head = {reg:['Регистрация агента', 'Создайте кабинет'], login:['Вход для агентов', 'С возвращением'], greg:['Вход через Google', 'Осталось чуть-чуть'], glink:['Вход через Google', 'Подключите Google к кабинету']}[mode];
+  return `<div class="auth"><div class="auth-ph" style="background-image:url(${img(reg || greg ? 'tl-hero' : 'ar-hero', 1)})"><div><img src="img/logo-dt-w.png" alt=""><ul><li>Актуальные цены и наличие</li><li>Калькулятор рассрочки</li><li>КП с логотипом и без</li></ul></div></div>
   <form class="auth-f" id="authf" novalidate data-mode="${mode}">
-    <div class="eyebrow dk">${reg ? 'Регистрация агента' : 'Вход для агентов'}</div>
-    <h3>${reg ? 'Создайте кабинет' : 'С возвращением'}</h3>
-    ${reg ? `<div class="two"><label class="fl"><span>Имя</span><input name="fn" autocomplete="given-name" required></label><label class="fl"><span>Фамилия</span><input name="ln" autocomplete="family-name" required></label></div>
+    <div class="eyebrow dk">${head[0]}</div>
+    <h3>${head[1]}</h3>
+    ${step2 ? `<p class="gacc">${ic('check')}<b data-notr>${esc(g.email)}</b></p><p class="gnote">${greg ? 'Заполните данные один раз. Дальше вход будет в одно нажатие, без пароля.' : g.known ? 'Кабинет с этой почтой уже есть. Введите его телефон и пароль один раз, дальше входите через Google.' : 'Введите телефон и пароль от кабинета один раз, дальше входите через Google.'}</p>`
+      : `<div class="gbox" id="gbox"${googleOn() ? '' : ' hidden'}><div id="gbtn" data-notr></div><div class="gor"><span>или по номеру телефона</span></div></div>`}
+    ${reg || greg ? `<div class="two"><label class="fl"><span>Имя</span><input name="fn" autocomplete="given-name" value="${esc(g.fn)}" required></label><label class="fl"><span>Фамилия</span><input name="ln" autocomplete="family-name" value="${esc(g.ln)}" required></label></div>
     <label class="fl"><span>Агентство</span><input name="agency" autocomplete="organization" placeholder="Если работаете самостоятельно — «частный агент»" required></label>
-    <div class="two"><label class="fl"><span>Город / страна</span><input name="city"></label><label class="fl"><span>Email</span><input name="email" type="email" autocomplete="email" required></label></div>` : ''}
-    <label class="fl"><span>Телефон / WhatsApp</span><input name="phone" type="tel" autocomplete="tel" placeholder="+7 900 000 00 00" required></label>
-    <label class="fl"><span>Пароль${reg ? ' (минимум 6 символов)' : ''}</span><span class="pw"><input name="pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="6" required><button type="button" class="eyeb" data-act="eyepass" aria-label="Показать пароль">${ic('eye')}</button></span></label>
-    ${reg ? '<label class="cons"><input type="checkbox" name="ok" checked> Согласен на передачу моих контактов застройщику Dörter Construction</label>' : ''}
+    ${greg ? '<label class="fl"><span>Город / страна</span><input name="city"></label>' : '<div class="two"><label class="fl"><span>Город / страна</span><input name="city"></label><label class="fl"><span>Email</span><input name="email" type="email" autocomplete="email" required></label></div>'}` : ''}
+    <label class="fl"><span>Телефон / WhatsApp</span><input name="phone" type="tel" autocomplete="tel" placeholder="+7 900 000 00 00" value="${esc(g.phone)}" required></label>
+    ${greg ? '' : `<label class="fl"><span>Пароль${reg ? ' (минимум 6 символов)' : ''}</span><span class="pw"><input name="pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="6" required><button type="button" class="eyeb" data-act="eyepass" aria-label="Показать пароль">${ic('eye')}</button></span></label>`}
+    ${reg || greg ? '<label class="cons"><input type="checkbox" name="ok" checked> Согласен на передачу моих контактов застройщику Dörter Construction</label>' : ''}
     <div class="err" id="autherr"></div>
-    <button class="btn gold wide">${reg ? 'Создать кабинет' : 'Войти'}</button>
-    ${reg ? '' : '<p class="forgot">Забыли пароль? Напишите менеджеру Dörter — он сбросит пароль, и вы войдёте с новым.</p>'}
-    <p class="switch">${reg ? 'Уже есть аккаунт? <a href="#/login">Войти</a>' : 'Нет аккаунта? <a href="#/register">Зарегистрироваться</a>'}</p>
+    <button class="btn gold wide">${AUTH_BTN[mode]}</button>
+    ${reg || greg ? '' : '<p class="forgot">Забыли пароль? Напишите менеджеру Dörter — он сбросит пароль, и вы войдёте с новым.</p>'}
+    <p class="switch">${greg ? 'Уже есть кабинет? <a href="#" data-act="gstep" data-s="glink">Подключить его</a>' : glink ? 'Нет кабинета? <a href="#" data-act="gstep" data-s="greg">Создать новый</a>' : reg ? 'Уже есть аккаунт? <a href="#/login">Войти</a>' : 'Нет аккаунта? <a href="#/register">Зарегистрироваться</a>'}</p>
   </form></div>`;
 }
+const AUTH_BTN = {reg:'Создать кабинет', login:'Войти', greg:'Создать кабинет', glink:'Подключить и войти'};
 async function submitAuth(f){
   const fd = Object.fromEntries(new FormData(f)); const err = $('#autherr'); err.textContent = '';
-  const reg = f.dataset.mode === 'reg';
+  const mode = f.dataset.mode, step2 = mode === 'greg' || mode === 'glink', reg = mode === 'reg' || mode === 'greg';
   if (phoneKey(fd.phone).length < 9) return err.textContent = 'Укажите телефон полностью, с кодом страны, например +90 533 123 45 67.';
-  if ((fd.pass || '').length < 6) return err.textContent = 'Пароль — минимум 6 символов.';
+  if (mode !== 'greg' && (fd.pass || '').length < 6) return err.textContent = 'Пароль — минимум 6 символов.';
   if (reg && fd.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fd.email.trim())) return err.textContent = 'Проверьте email.';
   if (reg && (!fd.fn.trim() || !fd.agency.trim())) return err.textContent = 'Заполните имя и агентство.';
-  if (reg && !(fd.email || '').trim()) return err.textContent = 'Укажите email — по нему менеджер сможет связаться с вами.';
+  if (mode === 'reg' && !(fd.email || '').trim()) return err.textContent = 'Укажите email — по нему менеджер сможет связаться с вами.';
   if (reg && !fd.ok) return err.textContent = 'Нужно согласие на передачу контактов.';
-  const b = $('button', f); b.disabled = true; b.textContent = 'Подождите…';
-  const e = reg ? await register(fd) : await login(fd.phone, fd.pass);
-  b.disabled = false; b.textContent = reg ? 'Создать кабинет' : 'Войти';
-  if (e) return err.textContent = e;
-  dlgClose(); loadMine(); location.hash = PENDING || '#/units'; PENDING = null; render();
-  toast(reg ? 'Кабинет создан. Добро пожаловать!' : 'Здравствуйте, ' + ME.fn + '!');
+  const b = $('button.gold', f); b.disabled = true; b.textContent = 'Подождите…';
+  const e = step2 ? await googleFinish(fd) : reg ? await register(fd) : await login(fd.phone, fd.pass);
+  b.disabled = false; b.textContent = AUTH_BTN[mode];
+  if (e) return $('#autherr').textContent = e;
+  welcome(reg);
 }
 
 /* ---------- shell ---------- */
@@ -354,12 +397,12 @@ const VIEWS = [['units', 'Подбор', 'grid'], ['projects', 'Проекты',
 function shell(view, body){
   return `<div class="app">
   <aside class="side" id="side">${brandHtml(true)}
-    <nav>${VIEWS.map(([v, n, i]) => `<a href="#/${v}" class="${view === v ? 'on' : ''}">${ic(i)}<span>${n}</span>${v === 'offer' ? `<em id="kpn"${OFFER.items.length ? '' : ' hidden'}>${OFFER.items.length}</em>` : ''}</a>`).join('')}
+    <nav>${VIEWS.map(([v, n, i]) => `<a href="#/${v}" class="${view === v ? 'on' : ''}"${v === 'offer' ? ' data-act="kp-open"' : ''}>${ic(i)}<span>${n}</span>${v === 'offer' ? `<em id="kpn"${OFFER.items.length ? '' : ' hidden'}>${OFFER.items.length}</em>` : ''}</a>`).join('')}
     <div class="side-sec">Проекты</div>${D.projects.map(p => {const n = UNITS.filter(u => u.pid === p.id && u.st === 'a').length; return `<a class="pj" href="#/units" data-act="flt" data-p="${p.id}"><i></i><span>${esc(p.short)}</span><small>${n}</small></a>`}).join('')}</nav>
     ${langHtml('side-l')}
     <div class="side-me"><div class="av">${esc(((ME.fn || '')[0] || '') + ((ME.ln || '')[0] || ''))}</div><div><b>${esc(ME.fn + ' ' + (ME.ln || ''))}</b><span>${esc(ME.agency || '')}</span></div><button data-act="logout" title="Выйти" aria-label="Выйти">${ic('out')}</button></div>
   </aside>
-  <div class="main"><div class="topm"><button class="burger" data-act="menu" aria-label="Меню">${ic('menu')}</button>${brandHtml(true)}${langSel('top-l')}<a href="#/offer" class="kpbtn">${ic('calc')}<em>${OFFER.items.length}</em></a></div>${body}</div></div>`;
+  <div class="main"><div class="topm"><button class="burger" data-act="menu" aria-label="Меню">${ic('menu')}</button>${brandHtml(true)}${langSel('top-l')}<a href="#/offer" class="kpbtn" data-act="kp-open" aria-label="Открыть КП">${ic('calc')}<em>${OFFER.items.length}</em></a></div>${body}</div></div>`;
 }
 function navBadge(){const e = $('#kpn'); if (e) {e.textContent = OFFER.items.length; e.hidden = !OFFER.items.length} const m = $('.kpbtn em'); if (m) m.textContent = OFFER.items.length}
 const head = (title, sub, right = '') => `<header class="vh"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;
@@ -391,7 +434,7 @@ function unitsView(){
   const maxes = [0, 200000, 300000, 500000, 750000, 1000000, 1500000, 2000000];
   const free = UNITS.filter(u => u.st === 'a');
   const minP = Math.min(...free.filter(u => u.price).map(u => u.price));
-  const kpi = `<div class="kpis"><div class="k"><span>Свободно сейчас</span><b>${free.length}</b><em>из ${UNITS.length} юнитов</em></div><div class="k"><span>Проектов</span><b>${D.projects.length}</b><em>${D.projects.filter(p => !p.resale).length} в продаже + готовое жильё</em></div><div class="k"><span>Вход от</span><b>${money(minP)}</b><em>депозит £5 000</em></div><a class="k" href="#/offers"><span>Мои КП</span><b>${OFFERS.length}</b><em>${OFFER.items.length ? 'в конструкторе: ' + OFFER.items.length : 'соберите первое КП'}</em></a></div>`;
+  const kpi = `<div class="kpis"><div class="k"><span>Свободно сейчас</span><b>${free.length}</b><em>из ${UNITS.length} юнитов</em></div><div class="k"><span>Проектов</span><b>${D.projects.length}</b><em>${D.projects.filter(p => !p.resale).length} в продаже + готовое жильё</em></div><div class="k"><span>Вход от</span><b>${money(minP)}</b><em>депозит £5 000</em></div><a class="k" href="#/offers"><span>Мои КП</span><b>${OFFERS.length}</b><em>${OFFER.items.length ? 'в текущем КП: ' + OFFER.items.length : 'соберите первое КП'}</em></a></div>`;
   return head('Подбор юнитов', `Цены по прайс-листам застройщика, обновлено ${esc(dmy(new Date(D.updated)))}`, `<div class="seg vtog" data-f="view"><button aria-pressed="${F.view !== 'table'}" data-v="cards">Карточки</button><button aria-pressed="${F.view === 'table'}" data-v="table">Таблица</button></div>`) + kpi + `
   <div class="flt" id="flt">
     <div class="seg" data-f="p">${[['all', 'Все проекты'], ...D.projects.map(p => [p.id, p.short])].map(([v, n]) => `<button aria-pressed="${F.p === v}" data-v="${v}">${esc(n)}</button>`).join('')}</div>
@@ -455,7 +498,7 @@ function unitView(pid, id){
   </div>`;
 }
 function calcHtml(u){
-  const c = CALC, p = c.plan, s = schedule(c.price, p), on = inOffer(u.key);
+  const c = CALC, p = c.plan, s = schedule(c.price, p);
   const fld = (k, l, v, o = {}) => `<label class="fl sm"><span>${l}</span><input data-c="${k}" type="${o.type || 'number'}" value="${esc(v)}"${o.step ? ' step="' + o.step + '"' : ''}${o.min != null ? ' min="' + o.min + '"' : ''}${o.max != null ? ' max="' + o.max + '"' : ''}></label>`;
   return `<div class="calc-h"><h3>Калькулятор рассрочки</h3><span>${esc(PLANS[p.id] ? PLANS[p.id].t : '')}</span></div>
   <div class="presets">${plansOf(u.pid).map(P => `<button aria-pressed="${p.id === P.id}" data-act="preset" data-id="${P.id}">${esc(P.n)}</button>`).join('')}</div>
@@ -479,8 +522,7 @@ function calcHtml(u){
   </div>
   <details class="sched" open><summary>График платежей · ${s.rows.length} ${plural(s.rows.length, 'строка', 'строки', 'строк')}</summary>${schedTable(s)}</details>
   <div id="exu">${extrasHtml(s.net, u.pid, u.t)}</div>
-  <div class="calc-a">${u.st === 'a' && u.price ? `<button class="btn gold wide" data-act="addcalc" data-key="${u.key}">${on ? ic('check') + 'Обновить в КП' : ic('plus') + 'Добавить в КП с этим планом'}</button>` : (u.st === 'a' ? '<div class="muted">Актуальную цену уточните у менеджера застройщика: прайс-лист проекта обновляется.</div>' : '<div class="muted">Юнит не в продаже</div>')}
-  ${on ? `<a class="btn line wide" href="#/offer">Открыть конструктор КП ${ic('arrow')}</a>` : ''}</div>`;
+  <div class="calc-a">${u.st === 'a' && u.price ? KP.calcEnd(u) : `<div class="muted">${u.st === 'a' ? 'Актуальную цену уточните у менеджера застройщика: прайс-лист проекта обновляется.' : 'Юнит не в продаже'}</div>`}</div>`;
 }
 function bar(s){
   const segs = [['dep', 'Депозит', s.dep], ['down', 'Первый взнос', s.downTotal - s.dep], ['pre', 'До ключей', s.rows.filter(r => r.k === 'pre').reduce((a, r) => a + r.a, 0)], ['inst', 'Рассрочка', s.rows.filter(r => r.k === 'inst').reduce((a, r) => a + r.a, 0)], ['post', 'После ключей', s.rows.filter(r => r.k === 'post').reduce((a, r) => a + r.a, 0)]].filter(x => x[2] > 0.5);
@@ -513,7 +555,7 @@ function refreshCalc(focusEl){
   const k = focusEl && focusEl.dataset.c, open = $('.sched', box) && $('.sched', box).open;
   box.innerHTML = calcHtml(u); if (open === false && $('.sched', box)) $('.sched', box).open = false;
   if (k) {const el = $('[data-c="' + k + '"]', box); if (el && el.type !== 'range' && el.tagName !== 'SELECT') {el.focus(); try {const l = el.value.length; el.setSelectionRange && el.type === 'text' && el.setSelectionRange(l, l)} catch (x) {}}}
-  if (inOffer(CALC.key)) {const it = OFFER.items.find(i => i.key === CALC.key); it.price = CALC.price; it.unf = CALC.unf; it.plan = {...CALC.plan}; saveDraft()}
+  if (inOffer(CALC.key)) {const it = OFFER.items.find(i => i.key === CALC.key); it.price = CALC.price; it.unf = CALC.unf; it.plan = {...CALC.plan}; KP.touch(); KP.paintPill()}
 }
 
 /* ---------- projects ---------- */
@@ -544,67 +586,21 @@ function projectView(pid){
   <section class="card"><h3>Галерея</h3>${gallery(p.gallery, 'g7')}</section>`;
 }
 
-/* ---------- offer builder ---------- */
-function offerView(){
-  const o = OFFER;
-  if (!o.items.length) return head('Конструктор КП', 'Соберите коммерческое предложение для клиента') + `<div class="emptybig">${ic('calc')}<h3>В КП пока нет юнитов</h3><p>Откройте подбор, выберите юнит и настройте рассрочку — он появится здесь.</p><a class="btn gold" href="#/units">Перейти к подбору ${ic('arrow')}</a></div>`;
-  const tot = offerTotal(o);
-  return head('Конструктор КП', 'Без персональных данных клиента: в КП только объекты, цены и график оплаты', `<div class="vh-a"><button class="btn line" data-act="newkp">Новое КП</button></div>`) + `
-  <div class="kp"${FX.attr(o)}>
-    <div class="kp-l">
-      <section class="card"><h3>Оформление</h3>
-        <div class="brandpick">
-          <label class="bp ${o.brand !== 'agent' ? 'on' : ''}"><input type="radio" name="brand" value="cc" ${o.brand !== 'agent' ? 'checked' : ''}><div class="bp-ph ig"><img src="img/logo-dt-w.png" alt=""></div><b>С логотипом Dörter</b><span>Логотип застройщика и проекта, контакты отдела продаж + ваши контакты</span></label>
-          <label class="bp ${o.brand === 'agent' ? 'on' : ''}"><input type="radio" name="brand" value="agent" ${o.brand === 'agent' ? 'checked' : ''}><div class="bp-ph ag">${ME.logo ? `<img src="${ME.logo}" alt="">` : `<b>${esc(ME.agency || 'Ваше агентство')}</b>`}</div><b>Без логотипа застройщика</b><span>Под брендом вашего агентства: без названия и контактов Cyprus Constructions</span></label>
-        </div>
-        ${o.brand === 'agent' && !ME.logo ? `<p class="hint">Загрузите логотип агентства в <a href="#/me">профиле</a> — он появится на обложке. Без него на обложке будет название агентства.</p>` : ''}
-        <div class="kplang"><span>Язык КП, PDF и текста для WhatsApp</span><div class="seg" data-notr>${I18.LANGS.map(([k, n]) => `<button type="button" data-act="kplang" data-l="${k}" aria-pressed="${kpLang() === k}">${n}</button>`).join('')}</div></div>
-        ${FX.box(o)}
-        <label class="fl"><span>Название КП (видите только вы)</span><input data-o="title" value="${esc(o.title)}" placeholder="Например: студии Terra Life до £120 000"></label>
-        <label class="fl"><span>Комментарий для клиента (необязательно)</span><textarea data-o="note" rows="3" placeholder="Например: комплекс у моря с бассейном — удобно сдавать в аренду.">${esc(o.note)}</textarea></label>
-        <div class="checks">${[['project', 'Страница о проекте'], ['plans', 'Планировки'], ['schedule', 'Полный график платежей'], ['extras', 'Дополнительные расходы (НДС, сборы)']].map(([k, n]) => `<label><input type="checkbox" data-show="${k}" ${o.show[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
-      </section>
-      ${o.items.map((it, i) => kpItem(it, i)).join('')}
-      ${o.items.length ? kpExtras(o) : ''}
-    </div>
-    <aside class="kp-r"><section class="card sticky">
-      <h3>Итого по КП</h3>
-      <ul class="kpsum">${o.items.map(it => {const u = UK[it.key], s = schedule(it.price, it.plan); return `<li><span>${esc(uname(u))}</span><b>${money(s.total)}</b></li>`}).join('')}</ul>
-      <div class="kptot"><span>${o.items.length} ${plural(o.items.length, 'объект', 'объекта', 'объектов')}</span><b>${money(tot)}</b></div>
-      ${o.items.length ? (() => {const ex = o.items.reduce((a, it) => {const u = UK[it.key]; return a + (u ? extrasTotal(extrasFor(u.pid, schedule(it.price, it.plan).net, u.t)) : 0)}, 0); return `<div class="kpex"><span>Расходы покупателя ≈</span><b>${money(ex)}</b></div><div class="kptot all"><span>Всего с расходами</span><b>${money(tot + ex)}</b></div>`})() : ''}
-      <button class="btn gold wide" data-act="pdf">${ic('pdf')} Скачать PDF</button>
-      <button class="btn line wide" data-act="preview">${ic('eye')} Предпросмотр</button>
-      <button class="btn wa wide" data-act="wa">${ic('wa')} Отправить в WhatsApp</button>
-      <button class="btn ghost wide" data-act="savekp">Сохранить в «Мои КП»</button>
-      <p class="muted">${o.brand !== 'agent' ? 'PDF собирается прямо в браузере: с логотипом Dörter.' : `PDF собирается прямо в браузере, под брендом агентства: <b data-notr>${esc(ME.agency || '')}</b>`}</p>
-    </section></aside>
-  </div>`;
-}
+/* ---------- offer panel: kp.js ---------- */
+/* under the switch «Дополнительные расходы»: what the client will see and the two choices that change it */
 function kpExtras(o){
-  if (o.items.length === 1) {const it = o.items[0], u = UK[it.key]; return `<section class="card">${extrasHtml(schedule(it.price, it.plan).net, u.pid, u.t)}</section>`}
-  const rows = o.items.map(it => {const u = UK[it.key], net = schedule(it.price, it.plan).net, ex = extrasFor(u.pid, net, u.t); return {u, net, ex, tot:extrasTotal(ex)}});
-  const all = rows.reduce((a, r) => a + r.tot, 0), first = rows[0].ex;
-  return `<section class="card"><section class="exbox"><div class="ex-h"><div><span class="eyebrow dk">Расходы покупателя сверх цены</span><h3>≈ ${money(all)}</h3><small>по всем объектам КП</small></div>
-    <div class="ex-o"><div class="seg sm" data-ex="first"><button aria-pressed="${EXO().first}" data-v="1">Первая недвижимость в ТРСК · 4%</button><button aria-pressed="${!EXO().first}" data-v="0">Не первая · 5,5%</button></div>
-    <label class="fl sm"><span>Юрист за объект, £</span><input type="number" min="0" step="100" data-ex="lawyer" value="${EXO().lawyer}"></label></div></div>
-    <div class="scroll"><table class="ut ex-tab"><thead><tr><th>Объект</th>${first.map(e => `<th class="r">${esc(e.n.replace(/\s*\(.*\)/, ''))}${e.pct ? ' ' + PC(e.pct) : ''}</th>`).join('')}<th class="r">Итого</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(uname(r.u))}</b><small>${money(r.net)}</small></td>${r.ex.map(e => `<td class="r nw">${money(e.amt)}</td>`).join('')}<td class="r nw"><b>${money(r.tot)}</b></td></tr>`).join('')}</tbody></table></div>
-    <p class="muted">Ориентировочный расчёт от цены по договору. Титул: ставка Тапу для иностранного покупателя 4% за первую недвижимость и 5,5% за вторую (сниженная ставка до 05.01.2027). Платится при переоформлении, по ставке на эту дату.</p></section></section>`;
-}
-function kpItem(it, i){
-  const u = UK[it.key]; if (!u) return '';
-  const s = schedule(it.price, it.plan), t = typeOf(u);
-  return `<section class="card kpi"><div class="kpi-h"><img src="${img(cover(u), 1)}" alt=""><div><div class="eyebrow dk">${esc(PJ[u.pid].name)}</div><h3>${esc(t.name)} ${esc(ulabel(u))}</h3><p>${esc([phName(u), u.rooms, m2(area(u)), u.floor].filter(Boolean).join(' · '))}</p></div>
-  <div class="kpi-a"><a class="btn sm line" href="#/u/${u.pid}/${encodeURIComponent(u.id)}">${ic('edit')} Рассрочка</a><button class="mini" data-act="rm" data-key="${u.key}" title="Убрать из КП">${ic('trash')}</button></div></div>
-  <div class="kpi-b"><div><span>Цена${u.unf ? (it.unf ? ' без мебели' : ' с мебелью') : ''}</span><b>${money(s.price)}</b></div>${s.disc ? `<div><span>Скидка</span><b>− ${money(s.disc)}</b></div>` : ''}<div><span>План</span><b>${esc((PLANS[it.plan.id] || {}).n || 'Свой')}</b></div><div><span>Первый взнос</span><b>${money(s.downTotal)}</b></div>${s.n ? `<div><span>Платежи</span><b>${instText(s)}</b></div>` : ''}</div>
-  <p class="muted">${esc(planSummary(s))}${s.n ? ', до ' + dmy(s.end) : ''}.</p></section>`;
+  const sum = o.items.reduce((a, it) => {const u = UK[it.key]; return a + (u ? extrasTotal(extrasFor(u.pid, schedule(it.price, it.plan).net, u.t)) : 0)}, 0), x = EXO();
+  return `<div class="kx"><div class="kx-t"><span>Расходы покупателя ≈</span><b>${money(sum)}</b></div>
+    <div class="seg sm" data-ex="first"><button type="button" aria-pressed="${x.first}" data-v="1">Первая недвижимость в ТРСК · 4%</button><button type="button" aria-pressed="${!x.first}" data-v="0">Не первая · 5,5%</button></div>
+    <label class="fl sm"><span>Юрист за объект, £</span><input type="number" min="0" step="100" data-ex="lawyer" value="${x.lawyer}"></label></div>`;
 }
 
 /* ---------- my offers ---------- */
 function offersView(){
   return head('Мои КП', OFFERS.length ? OFFERS.length + ' ' + plural(OFFERS.length, 'предложение', 'предложения', 'предложений') : 'Сохранённые предложения появятся здесь') +
-  (OFFERS.length ? `<div class="olist">${OFFERS.map(o => `<article class="oc"><div class="oc-ph" style="background-image:url(${img(UK[o.items[0] && o.items[0].key] ? cover(UK[o.items[0].key]) : 'ar-hero', 1)})"></div><div class="oc-b"><b>${esc(offerName(o))}</b><span${FX.attr(o)}>${o.items.length} ${plural(o.items.length, 'объект', 'объекта', 'объектов')} · ${money(offerTotal(o))} · ${o.brand !== 'agent' ? 'с логотипом' : 'без логотипа'}</span><small>${fdate(o.updated)} · ${o.status === 'sent' ? 'отправлено' : 'черновик'}</small></div>
+  (OFFERS.length ? `<div class="olist">${OFFERS.map(o => `<article class="oc"><div class="oc-ph" style="background-image:url(${img(UK[o.items[0] && o.items[0].key] ? cover(UK[o.items[0].key]) : 'ar-hero', 1)})"></div><div class="oc-b"><b>${esc(offerName(o))}</b><span${FX.attr(o)}>${o.items.length} ${plural(o.items.length, 'объект', 'объекта', 'объектов')} · ${money(offerTotal(o))} · ${o.brand !== 'agent' ? 'с логотипом' : 'без логотипа'}</span><small><span data-notr>${fdate(o.updated)}</span> · ${KP.sentLine(o)}</small></div>
   <div class="oc-a"><button class="btn sm line" data-act="open" data-id="${o.id}">${ic('edit')} Открыть</button><button class="btn sm line" data-act="dup" data-id="${o.id}">${ic('copy')} Копия</button><button class="mini" data-act="del" data-id="${o.id}" title="Удалить">${ic('trash')}</button></div></article>`).join('')}</div>`
-  : `<div class="emptybig">${ic('doc')}<h3>Пока нет сохранённых КП</h3><p>Соберите первое предложение в конструкторе.</p><a class="btn gold" href="#/units">Начать подбор</a></div>`);
+  : `<div class="emptybig">${ic('doc')}<h3>Пока нет сохранённых КП</h3><p>Нажмите «В КП» на карточке юнита, и предложение сохранится само.</p><a class="btn gold" href="#/units">Начать подбор</a></div>`);
 }
 
 /* ---------- materials & profile ---------- */
@@ -631,12 +627,7 @@ let DL = null; try {if (window.claude && window.claude.use) window.claude.use('d
 const TR = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
 const latin = s => String(s).replace(/[а-яё]/gi, c => {const l = TR[c.toLowerCase()] || ''; return c === c.toLowerCase() ? l : l.charAt(0).toUpperCase() + l.slice(1)}).replace(/№\s*/g, 'No ').replace(/[^\w.\- ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const fname = () => ('KP ' + latin(offerName(OFFER)).slice(0, 60) + ' ' + fdate(today())).trim().replace(/ /g, '_') + '.pdf';
-async function buildPdf(){
-  const ctx = {D, PJ, UK, typeOf, kindOf, ulabel, phName, realFor, schedule, money, m2, dmy, extrasFor, specRows, planSummary, everyName, plural, PLANS, img, tr:s => I18.tr(s, kpLang()), pct:v => I18.pct ? I18.pct(v, kpLang()) : String(v).replace('.', ',') + '%'};
-  toast('Собираю PDF…', 20000);
-  try {const blob = await window.CCPDF.build(OFFER, ME, ctx); $('#toast').hidden = true; return blob}
-  catch (e) {console.error(e); toast('Не удалось собрать PDF: ' + e.message, 5000); return null}
-}
+const pdfCtx = () => ({D, PJ, UK, typeOf, kindOf, ulabel, phName, realFor, schedule, money, m2, dmy, extrasFor, specRows, planSummary, everyName, plural, PLANS, img, tr:s => I18.tr(s, kpLang()), pct:v => I18.pct ? I18.pct(v, kpLang()) : String(v).replace('.', ',') + '%'});
 async function download(blob){
   const name = fname();
   if (DL) {try {await DL.save({filename:name, data:blob}); return true} catch (e) {if (e && /declin|cancel|abort/i.test(e.code || e.name || e.message || '')) return false}}
@@ -678,39 +669,11 @@ function waText(){
   if (many) {L.push(''); L.push(T('Итого по предложению') + ': *' + money(offerTotal(OFFER)) + '*')}
   if (OFFER.note) {L.push(''); L.push('💬 ' + OFFER.note)}
   L.push(''); L.push('📎 ' + T('Фото, планировки и полный график платежей — в PDF.'));
-  L.push(''); L.push(T('Ваш агент') + ': *' + [ME.fn, ME.ln].filter(Boolean).join(' ') + '*' + (ME.agency ? ', ' + ME.agency : ''));
-  L.push('📞 ' + ME.phone + (ME.email ? '\n✉️ ' + ME.email : ''));
+  const me = KP.contact(), [tel, dep] = D.company.phones[0] || [];
+  if (me) {L.push(''); L.push(T('Ваш агент') + ': *' + [me.fn, me.ln].filter(Boolean).join(' ') + '*' + (me.agency ? ', ' + me.agency : '')); L.push('📞 ' + me.phone + (me.email ? '\n✉️ ' + me.email : ''))}
+  if (cc) {L.push(''); L.push(D.company.name + ', ' + T(dep)); L.push('📞 ' + tel)}
   return FX.wa(L.join('\n'), OFFER, {main:x => /^💷/.test(x) || x.startsWith(T('Итого по предложению'))});
 }
-async function doPdf(){if (!storeOffer()) return; const b = await buildPdf(); if (b && await download(b)) {storeOffer('sent'); toast('PDF скачан и сохранён в «Мои КП»')}}
-let WAFILE = null;
-const canShareFile = f => {try {return !!(navigator.canShare && navigator.share && navigator.canShare({files:[f]}))} catch (e) {return false}};
-async function shareWa(){
-  if (!WAFILE) return false;
-  try {await navigator.share({files:[WAFILE], text:waText()}); dlgClose(); toast('КП отправлено'); return true}
-  catch (e) {if (e && e.name === 'AbortError') {toast('Отправка отменена'); return true} return false}
-}
-async function doWa(){
-  if (!storeOffer('sent')) return;
-  const b = await buildPdf(); if (!b) return;
-  WAFILE = new File([b], fname(), {type:'application/pdf'});
-  const url = 'https://wa.me/?text=' + encodeURIComponent(waText());
-  if (canShareFile(WAFILE)) {
-    if (await shareWa()) return;
-    showDlg(`<div class="wad"><h3>КП готово</h3><p>Нажмите кнопку — откроется меню «Поделиться». Выберите WhatsApp и чат клиента: PDF и краткое описание прикрепятся сами.</p><div class="wad-a"><button class="btn wa big" data-act="sharewa">${ic('wa')} Отправить PDF в WhatsApp</button></div></div>`);
-    return;
-  }
-  await download(b);
-  showDlg(`<div class="wad"><h3>Отправка в WhatsApp</h3><p>PDF скачан. Откройте WhatsApp, выберите клиента и прикрепите файл из «Загрузок». Текст с кратким описанием уже подставлен.</p><pre>${esc(waText())}</pre><div class="wad-a"><a class="btn wa" href="${url}" target="_blank" rel="noopener">${ic('wa')} Открыть WhatsApp</a><button class="btn line" data-act="copywa">${ic('copy')} Скопировать текст</button></div><p class="muted">На телефоне PDF прикрепляется к сообщению автоматически.</p></div>`);
-}
-async function preview(){
-  if (!OFFER.items.length) return;
-  const ctx = {D, PJ, UK, typeOf, kindOf, ulabel, phName, realFor, schedule, money, m2, dmy, extrasFor, specRows, planSummary, everyName, plural, PLANS, img, tr:s => I18.tr(s, kpLang()), pct:v => I18.pct ? I18.pct(v, kpLang()) : String(v).replace('.', ',') + '%'};
-  showDlg('<div class="pv"><div class="pv-h"><b>Предпросмотр КП</b><span>Страницы A4 так, как их увидит клиент</span></div><div class="pv-p" id="pvp"><div class="spin"></div></div></div>', 'wide');
-  try {const cs = await window.CCPDF.pages(OFFER, ME, ctx); const box = $('#pvp'); box.innerHTML = ''; cs.forEach(c => {const i = new Image(); i.src = c.toDataURL('image/jpeg', .8); box.appendChild(i)})}
-  catch (e) {console.error(e); $('#pvp').textContent = 'Ошибка: ' + e.message}
-}
-
 /* ---------- dialogs & lightbox ---------- */
 const dlg = $('#dlg');
 let PENDING = null;
@@ -721,7 +684,6 @@ function lightbox(list, i){
   showDlg(`<div class="lb"><img id="lbimg" alt=""><button class="lbp" data-act="lbp" aria-label="Назад">${ic('back')}</button><button class="lbn" data-act="lbn" aria-label="Вперёд">${ic('arrow')}</button><span id="lbn"></span></div>`, 'lbd');
   go(i); dlg._lb = go; dlg._i = () => i;
 }
-
 
 /* ---------- admin ---------- */
 let ADM = {key:sessionStorage.getItem('dt-admin') || '', tab:'agents', data:null, q:'', p:'ar', ph:'all', st:'all', uq:'', busy:false, err:''};
@@ -735,7 +697,7 @@ async function adminLoad(){
   if (route().v === 'admin') render();
 }
 function adminView(){
-  const top = `<header class="adm-top"><div class="wrap">${brandHtml(true)}<b class="adm-title">Админка</b>${ADM.data ? `<nav>${[['agents', 'Агенты'], ['offers', 'КП'], ['units', 'Объекты'], ['stats', 'Статистика']].map(([k, n]) => `<button aria-pressed="${ADM.tab === k}" data-act="atab" data-k="${k}">${n}</button>`).join('')}</nav><div class="adm-r">${langHtml('dk')}<button class="btn sm ghost-w" data-act="aload">Обновить</button><button class="btn sm ghost-w" data-act="aout">Выйти</button></div>` : `<div class="adm-r">${langHtml('dk')}<a class="btn sm ghost-w" href="#/">На сайт</a></div>`}</div></header>`;
+  const top = `<header class="adm-top"><div class="wrap">${brandHtml(true)}<b class="adm-title">Админка</b>${ADM.data ? `<nav>${[['agents', 'Агенты'], ['offers', 'КП'], ['sends', 'Реестр'], ['units', 'Объекты'], ['stats', 'Статистика']].map(([k, n]) => `<button aria-pressed="${ADM.tab === k}" data-act="atab" data-k="${k}">${n}</button>`).join('')}</nav><div class="adm-r">${langHtml('dk')}<button class="btn sm ghost-w" data-act="aload">Обновить</button><button class="btn sm ghost-w" data-act="aout">Выйти</button></div>` : `<div class="adm-r">${langHtml('dk')}<a class="btn sm ghost-w" href="#/">На сайт</a></div>`}</div></header>`;
   if (!D.api) return top + `<main class="wrap adm"><section class="card adm-login"><h3>Админка готовится</h3><p>Админка откроется, как только будет подключена база агентов.</p></section></main>`;
   if (!ADM.data) return top + `<main class="wrap adm"><form class="card adm-login" id="admf"><div class="eyebrow dk">Dörter Construction · портал агента</div><h3>Вход администратора</h3><label class="fl"><span>Пароль менеджера</span><span class="pw"><input name="key" type="password" autocomplete="current-password" value="${esc(ADM.key)}" required><button type="button" class="eyeb" data-act="eyepass" aria-label="Показать пароль">${ic('eye')}</button></span></label><div class="err">${esc(ADM.err)}</div><button class="btn gold wide"${ADM.busy ? ' disabled' : ''}>${ADM.busy ? 'Проверяю…' : 'Войти'}</button></form></main>`;
   const d = ADM.data, ag = d.agents || [], of = d.offers || [], wk = Date.now() - 7 * 864e5;
@@ -746,12 +708,13 @@ function adminView(){
   if (ADM.tab === 'agents') {
     const list = ag.filter(a => !q || Object.values(a).join(' ').toLowerCase().includes(q)).sort((a, b) => String(b.created).localeCompare(String(a.created)));
     body = `<div class="adm-bar"><label class="srch">${ic('eye')}<input type="search" data-adm="q" placeholder="Поиск: имя, агентство, телефон, email" value="${esc(ADM.q)}"></label><button class="btn sm line" data-act="acsv">${ic('copy')} Скопировать таблицу</button></div>
-    <div class="scroll"><table class="ut adm-t"><thead><tr><th>Агент</th><th>Агентство</th><th>Телефон</th><th>Email</th><th>Регистрация</th><th>Последний вход</th><th>КП</th><th></th></tr></thead><tbody>${list.map(a => {const ph = String(a.phone || '').replace(/\D/g, ''); return `<tr class="${a.blocked ? 'blk' : ''}"><td><b>${esc(a.fn + ' ' + a.ln)}</b>${a.role ? `<small>${esc(a.role)}</small>` : ''}${a.city ? `<small>${esc(a.city)}</small>` : ''}</td><td>${esc(a.agency)}</td><td class="nw"><a href="https://wa.me/${ph}" target="_blank" rel="noopener">${ic('wa')} ${esc(a.phone)}</a></td><td>${a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : '—'}</td><td class="nw">${fdt(a.created)}</td><td class="nw">${fdt(a.lastLogin)}${a.logins ? `<small>${esc(a.logins)} ${plural(+a.logins, 'вход', 'входа', 'входов')}</small>` : ''}</td><td>${esc(a.offers || 0)}</td><td class="nw"><button class="mini" title="Сбросить пароль" data-act="areset" data-id="${esc(a.id)}">${ic('lock')}</button> <button class="mini${a.blocked ? ' on' : ''}" title="${a.blocked ? 'Разблокировать' : 'Заблокировать'}" data-act="ablock" data-id="${esc(a.id)}" data-b="${a.blocked ? 0 : 1}">${ic('x')}</button> <button class="mini" title="Удалить агента" data-act="adel" data-id="${esc(a.id)}">${ic('trash')}</button></td></tr>`}).join('') || '<tr><td colspan="8" class="muted">Пока никто не зарегистрировался.</td></tr>'}</tbody></table></div>`;
+    <div class="scroll"><table class="ut adm-t"><thead><tr><th>Агент</th><th>Агентство</th><th>Телефон</th><th>Email</th><th>Регистрация</th><th>Последний вход</th><th>КП</th><th></th></tr></thead><tbody>${list.map(a => {const ph = String(a.phone || '').replace(/\D/g, ''); return `<tr class="${a.blocked ? 'blk' : ''}"><td><b>${esc(a.fn + ' ' + a.ln)}</b>${a.role ? `<small>${esc(a.role)}</small>` : ''}${a.city ? `<small>${esc(a.city)}</small>` : ''}</td><td>${esc(a.agency)}</td><td class="nw"><a href="https://wa.me/${ph}" target="_blank" rel="noopener">${ic('wa')} ${esc(a.phone)}</a></td><td>${a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : '—'}${a.google ? '<small>вход через Google</small>' : ''}</td><td class="nw">${fdt(a.created)}</td><td class="nw">${fdt(a.lastLogin)}${a.logins ? `<small>${esc(a.logins)} ${plural(+a.logins, 'вход', 'входа', 'входов')}</small>` : ''}</td><td>${esc(a.offers || 0)}</td><td class="nw"><button class="mini" title="Сбросить пароль" data-act="areset" data-id="${esc(a.id)}">${ic('lock')}</button> <button class="mini${a.blocked ? ' on' : ''}" title="${a.blocked ? 'Разблокировать' : 'Заблокировать'}" data-act="ablock" data-id="${esc(a.id)}" data-b="${a.blocked ? 0 : 1}">${ic('x')}</button> <button class="mini" title="Удалить агента" data-act="adel" data-id="${esc(a.id)}">${ic('trash')}</button></td></tr>`}).join('') || '<tr><td colspan="8" class="muted">Пока никто не зарегистрировался.</td></tr>'}</tbody></table></div>`;
   } else if (ADM.tab === 'offers') {
     const list = of.filter(o => !q || Object.values(o).join(' ').toLowerCase().includes(q)).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     body = `<div class="adm-bar"><label class="srch">${ic('eye')}<input type="search" data-adm="q" placeholder="Поиск: агент, объект" value="${esc(ADM.q)}"></label><button class="btn sm line" data-act="ocsv">${ic('copy')} Скопировать таблицу</button></div>
     <div class="scroll"><table class="ut adm-t"><thead><tr><th>Обновлено</th><th>Агент</th><th>Объекты</th><th>Сумма</th><th>Оформление</th><th>Статус</th></tr></thead><tbody>${list.map(o => `<tr><td class="nw">${fdt(o.updated)}</td><td><b>${esc(o.agent)}</b><small>${esc(o.phone)}</small></td><td>${esc(o.units.split(', ').map(k => UK[k] ? uname(UK[k]) + ' (' + PJ[UK[k].pid].name + ')' : k).join('; '))}</td><td class="nw">${money(o.total)}</td><td>${o.brand === 'agent' ? 'без логотипа' : 'с логотипом CC'}</td><td>${esc(o.status)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">КП пока нет.</td></tr>'}</tbody></table></div>`;
-  } else if (ADM.tab === 'stats') {
+  } else if (ADM.tab === 'sends') body = KP.regView(d);
+  else if (ADM.tab === 'stats') {
     const byP = D.projects.map(p => {const us = UNITS.filter(u => u.pid === p.id); return {p, a:us.filter(u => u.st === 'a').length, r:us.filter(u => u.st === 'r').length, s:us.filter(u => u.st === 's').length, n:us.length, kp:of.filter(o => String(o.units || '').split(', ').some(k => k.startsWith(p.id + ':'))).length}});
     const hot = {}; of.forEach(o => String(o.units || '').split(', ').filter(Boolean).forEach(k => hot[k] = (hot[k] || 0) + 1));
     const top = Object.entries(hot).sort((a, b) => b[1] - a[1]).slice(0, 12);
@@ -767,7 +730,7 @@ function adminView(){
     <div class="adm-bar">${p.phases ? `<label class="sel"><span>Фаза</span><select data-adm="ph"><option value="all">все</option>${Object.entries(p.phases).map(([k, n]) => `<option value="${k}"${ADM.ph === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}<label class="sel"><span>Статус</span><select data-adm="st">${[['all', 'Все'], ['a', 'Свободен'], ['r', 'Резерв'], ['s', 'Продан']].map(([v, n]) => `<option value="${v}"${ADM.st === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="srch">${ic('eye')}<input type="search" data-adm="uq" placeholder="Номер юнита: A1-6, V-17…" value="${esc(ADM.uq || '')}"></label><span class="muted">Статус сразу меняется у всех агентов. Изменено вручную: ${changed}. Прайс-лист: ${esc(p.priceDate)}.</span></div>
     <div class="scroll"><table class="ut adm-t"><thead><tr><th>Юнит</th><th>Тип</th><th>Площадь</th><th>Цена</th><th>По прайсу</th><th>Статус на сайте</th></tr></thead><tbody>${list.slice(0, 300).map(u => `<tr class="st-${u.st}"><td><b>${esc(ulabel(u))}</b></td><td>${esc(typeOf(u).name)}<small>${esc(u.rooms)} · ${esc(u.floor || '')}</small></td><td class="nw">${esc(m2(area(u)))}</td><td class="nw">${u.price ? money(u.price) : 'Цена по запросу'}</td><td>${ST[u.st0]}</td><td><div class="stbtns">${['a', 'r', 's'].map(k => `<button class="stb2 st-${k}" aria-pressed="${u.st === k}" data-act="ast" data-key="${u.key}" data-v="${k}">${ST[k]}</button>`).join('')}</div>${STATUS[u.key] && STATUS[u.key] !== u.st0 ? '<small>изменено вручную</small>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Нет юнитов по фильтру.</td></tr>'}</tbody></table></div>${list.length > 300 ? `<p class="muted">Показаны 300 из ${list.length} — уточните фильтр.</p>` : ''}`;
   }
-  return top + `<main class="wrap adm">${kpi}<section class="card">${body}</section></main>`;
+  return top + `<main class="wrap adm">${ADM.tab === 'sends' ? '' : kpi}<section class="card">${body}</section></main>`;
 }
 function offersCsv(){
   const of = (ADM.data && ADM.data.offers) || [];
@@ -803,9 +766,11 @@ function render(){
   document.title = 'Dörter Construction · портал агента';
   if (r.v === 'login' || r.v === 'register') {
     if (ME) {location.hash = '#/units'; return}
-    app.innerHTML = landing(); showDlg(authHtml(r.v === 'register' ? 'reg' : 'login'), 'authd'); bindNav(); return;
+    app.innerHTML = landing(); authDlg(r.v === 'register' ? 'reg' : 'login'); bindNav(); return;
   }
-  if (!ME || !r.v) {dlgClose(); app.innerHTML = landing(); bindNav(); if (r.v && !ME) {PENDING = location.hash; showDlg(authHtml('login'), 'authd')} return}
+  /* the offer is a panel over the catalogue, not a page */
+  if (ME && r.v === 'offer') {history.replaceState(null, '', '#/units'); render(); KP.open(); return}
+  if (!ME || !r.v) {dlgClose(); app.innerHTML = landing(); bindNav(); if (r.v && !ME) {PENDING = location.hash; authDlg('login')} return}
   dlgClose();
   let body = '';
   const view = r.v === 'u' ? 'units' : r.v === 'p' ? 'projects' : r.v;
@@ -813,7 +778,6 @@ function render(){
   else if (r.v === 'u') body = unitView(r.a, r.b);
   else if (r.v === 'projects') body = projectsView();
   else if (r.v === 'p') body = projectView(r.a);
-  else if (r.v === 'offer') body = offerView();
   else if (r.v === 'offers') body = offersView();
   else if (r.v === 'docs') body = docsView();
   else if (r.v === 'me') body = meView();
@@ -821,6 +785,7 @@ function render(){
   app.innerHTML = shell(view, `<div class="view v-${r.v}">${body}</div>`);
   if (r.v !== 'u') CALC = null;
   window.scrollTo(0, 0);
+  KP.after(r.v);
 }
 function bindNav(){const n = $('#nav'); if (!n) return; const f = () => n.classList.toggle('solid', scrollY > 40); f(); window.onscroll = f}
 window.addEventListener('hashchange', render);
@@ -828,36 +793,26 @@ window.addEventListener('hashchange', render);
 /* ---------- events ---------- */
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-act],[data-f] button,[data-ex] button'); if (!t) return;
-  if (t.closest('[data-ex="first"]') && t.dataset.v) {OFFER.tfirst = t.dataset.v === '1'; saveDraft(); const y = window.scrollY; render(); window.scrollTo(0, y); return}
+  if (t.closest('[data-ex="first"]') && t.dataset.v) {OFFER.tfirst = t.dataset.v === '1'; KP.touch(); redraw(); return}
   if (t.closest('[data-f]') && !t.dataset.act) {const f = t.closest('[data-f]').dataset.f; F[f] = t.dataset.v; if (f === 'p') {F.ph = 'all'; F.t = 'all'} SHOWN = 48; store.set('dt-filter', F); rerenderUnits(); return}
   const a = t.dataset.act;
   if (/^a(tab|proj|load|out|csv|reset|block|del|st)$/.test(a) || a === 'ocsv') return adminAct(a, t);
+  if (KP.click(a, t, e)) return;
   if (a === 'lang') return setLang(t.dataset.l);
-  if (a === 'kplang') {OFFER.lang = t.dataset.l; saveDraft(); const y = window.scrollY; render(); window.scrollTo(0, y); return}
   if (a === 'login') {location.hash = '#/login'; return}
   if (a === 'reg') {location.hash = '#/register'; return}
+  if (a === 'gstep') {e.preventDefault(); if (GOOG) {GOOG.step = t.dataset.s; authDlg()} return}
   if (a === 'dclose') {dlgClose(); if (/^#\/(login|register)/.test(location.hash)) location.hash = '#/'; return}
   if (a === 'logout') return logout();
   if (a === 'menu') {$('#side').classList.toggle('open'); return}
-  if (a === 'add') {const k = t.dataset.key; if (inOffer(k)) removeFromOffer(k); else addToOffer(k); const was = window.scrollY; render(); window.scrollTo(0, was); return}
-  if (a === 'addcalc') {const k = t.dataset.key; if (inOffer(k)) {const it = OFFER.items.find(i => i.key === k); it.price = CALC.price; it.unf = CALC.unf; it.plan = {...CALC.plan}; saveDraft(); toast('План обновлён в КП')} else {addToOffer(k, CALC.plan); const it = OFFER.items.find(i => i.key === k); it.price = CALC.price; it.unf = CALC.unf; saveDraft()} refreshCalc(); return}
   if (a === 'preset') {const id = t.dataset.id, keep = {disc:CALC.plan.disc, start:CALC.plan.start}; CALC.plan = {...defPlan(id, UK[CALC.key].pid), ...keep}; refreshCalc(); return}
   if (a === 'more') {SHOWN += 48; const g = $('#ugrid'); if (g) g.innerHTML = gridHtml(filtered()); return}
   if (a === 'freset') {F = {p:'all', ph:'all', r:'all', t:'all', st:'a', max:0, q:'', sort:F.sort, view:F.view}; store.set('dt-filter', F); SHOWN = 48; rerenderUnits(); return}
-  if (a === 'rm') {removeFromOffer(t.dataset.key); render(); return}
   if (a === 'lb') {lightbox(t.dataset.list.split(','), +t.dataset.i); return}
   if (a === 'lbp') {dlg._lb(dlg._i() - 1); return}
   if (a === 'lbn') {dlg._lb(dlg._i() + 1); return}
-  if (a === 'pdf') return doPdf();
-  if (a === 'wa') return doWa();
-  if (a === 'preview') return preview();
-  if (a === 'savekp') {if (storeOffer()) toast('Сохранено в «Мои КП»'); return}
-  if (a === 'newkp') {if (OFFER.items.length) storeOffer(); OFFER = blankOffer(); saveDraft(); render(); toast('Начато новое КП'); return}
-  if (a === 'open' || a === 'dup') {const o = OFFERS.find(x => x.id === t.dataset.id); if (!o) return; OFFER = JSON.parse(JSON.stringify(o)); if (a === 'dup') {OFFER.id = uid('KP'); OFFER.title = (o.title || offerName(o)) + ' (копия)'; OFFER.status = 'draft'; OFFER.created = today()} saveDraft(); location.hash = '#/offer'; return}
-  if (a === 'sharewa') {if (!(await shareWa())) {await download(WAFILE); toast('Не удалось открыть «Поделиться» — PDF скачан, прикрепите его в WhatsApp')} return}
   if (a === 'eyepass') {const i = t.parentElement.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return}
-  if (a === 'copywa') {try {await navigator.clipboard.writeText(waText()); toast('Текст скопирован')} catch (x) {toast('Не удалось скопировать — выделите текст вручную')} return}
-  if (a === 'del') {if (t.classList.contains('sure')) api('deleteOffer', {id:t.dataset.id, phone:ME.phone, token:ME.token}); if (!t.classList.contains('sure')) {t.classList.add('sure'); t.title = 'Нажмите ещё раз, чтобы удалить'; toast('Нажмите ещё раз, чтобы удалить КП'); setTimeout(() => t.classList.remove('sure'), 3000); return} OFFERS = OFFERS.filter(x => x.id !== t.dataset.id); saveOffers(); render(); return}
+  if (a === 'del') {if (!t.classList.contains('sure')) {t.classList.add('sure'); t.title = 'Нажмите ещё раз, чтобы удалить'; toast('Нажмите ещё раз, чтобы удалить КП'); setTimeout(() => t.classList.remove('sure'), 3000); return} KP.remove(t.dataset.id); redraw(); return}
   if (a === 'flt') {F = {...F, p:t.dataset.p, ph:t.dataset.ph || 'all', t:t.dataset.t || 'all', r:'all', st:'a', max:0, q:''}; SHOWN = 48; store.set('dt-filter', F); if (location.hash === '#/units') {render(); window.scrollTo(0, 0)} return}
   if (a === 'rmlogo') {saveProfile({logo:''}); render(); return}
 });
@@ -868,7 +823,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset.adm === 'uq') {ADM.uq = e.target.value; const pos = e.target.selectionStart; render(); const i = $('[data-adm=uq]'); i.focus(); i.setSelectionRange(pos, pos); return}
   if (e.target.dataset.adm === 'q') {ADM.q = e.target.value; const pos = e.target.selectionStart; render(); const i = $('[data-adm=q]'); i.focus(); i.setSelectionRange(pos, pos); return}
   if (e.target.dataset.f === 'q') {F.q = e.target.value; SHOWN = 48; store.set('dt-filter', F); const g = $('#ugrid'); const us = filtered(); g.innerHTML = gridHtml(us); $('.cnt').textContent = us.length + ' ' + plural(us.length, 'юнит', 'юнита', 'юнитов'); return}
-  if (e.target.dataset.o) {OFFER[e.target.dataset.o] = e.target.value; saveDraft()}
+  KP.input(e.target);
 });
 document.addEventListener('change', e => {
   const el = e.target;
@@ -877,12 +832,11 @@ document.addEventListener('change', e => {
   if (el.tagName === 'SELECT' && el.dataset.f) {F[el.dataset.f] = el.dataset.f === 'max' ? +el.value : el.value; SHOWN = 48; store.set('dt-filter', F); rerenderUnits(); return}
   if (el.dataset.adm === 'ph' || el.dataset.adm === 'st') {ADM[el.dataset.adm] = el.value; render(); return}
   if (el.dataset.akey) {const k = el.dataset.akey, v = el.value; el.disabled = true; api('setStatus', {admin:ADM.key, key:k, status:v}).then(r => {if (r && r.ok) {applyStatus(r.units); toast(uname(UK[k]) + ': ' + ST[v])} else toast(errText(r)); render()}); return}
-  if (el.name === 'brand') {OFFER.brand = el.value; saveDraft(); render(); return}
-  if (el.dataset.ex === 'lawyer') {OFFER.lawyer = el.value === '' ? '' : Math.max(0, num(el.value)); saveDraft(); const y = window.scrollY; render(); window.scrollTo(0, y); return}
-  if (el.dataset.show) {OFFER.show[el.dataset.show] = el.checked; saveDraft(); return}
+  if (el.dataset.ex === 'lawyer') {OFFER.lawyer = el.value === '' ? '' : Math.max(0, num(el.value)); KP.touch(); redraw(); return}
+  if (KP.change(el)) return;
   if (el.id === 'logof' && el.files[0]) {
     const f = el.files[0]; const r = new FileReader();
-    r.onload = () => {const i = new Image(); i.onload = () => {let px = 420, d = ''; for (; px >= 120; px -= 60) {const c = document.createElement('canvas'), s = Math.min(1, px / Math.max(i.width, i.height)); c.width = Math.round(i.width * s); c.height = Math.round(i.height * s); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); d = c.toDataURL('image/png'); if (d.length > 46000) d = c.toDataURL('image/webp', .9); if (d.length < 46000) break} saveProfile({logo:d}); render(); toast('Логотип сохранён')}; i.src = r.result};
+    r.onload = () => {const i = new Image(); i.onload = () => {let px = 420, d = ''; for (; px >= 120; px -= 60) {const c = document.createElement('canvas'), s = Math.min(1, px / Math.max(i.width, i.height)); c.width = Math.round(i.width * s); c.height = Math.round(i.height * s); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); d = c.toDataURL('image/png'); if (d.length > 46000) d = c.toDataURL('image/webp', .9); if (d.length < 46000) break} saveProfile({logo:d}); redraw(); toast('Логотип сохранён')}; i.src = r.result};
     r.readAsDataURL(f);
   }
 });
@@ -894,12 +848,18 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'proff') {const fd = Object.fromEntries(new FormData(e.target)); saveProfile(fd); toast('Профиль сохранён'); render()}
 });
 dlg.addEventListener('click', e => {if (e.target === dlg) {dlgClose(); if (/^#\/(login|register)/.test(location.hash)) location.hash = '#/'}});
-dlg.addEventListener('close', () => {if (/^#\/(login|register)/.test(location.hash) && !ME) history.replaceState(null, '', '#/')});
+dlg.addEventListener('close', () => {if (!dlg.open) GOOG = null; if (/^#\/(login|register)/.test(location.hash) && !ME) history.replaceState(null, '', '#/')});
 document.addEventListener('keydown', e => {if (dlg.open && dlg._lb && dlg.classList.contains('lbd')) {if (e.key === 'ArrowLeft') dlg._lb(dlg._i() - 1); if (e.key === 'ArrowRight') dlg._lb(dlg._i() + 1)}});
+
+const KP = window.KPPanel({D, UK, PJ, I18, FX, store, api, esc, ic, img, money, plural, today, toast, showDlg, dlgClose, typeOf, ulabel, cover, schedule, offerName, offerTotal, kpLang, fdt, fname, waText, pdfCtx, download, redraw, saveProfile, saveDraft, saveOffers,
+  cfg:{key:'dt', brand:'cc', name:'Dörter Construction', logo:'img/logo-dt-w.png', phone:(D.company.phones[0] || [])[0] || '', note:'Например: комплекс у моря с бассейном — удобно сдавать в аренду.', server:!!D.api, pdf:window.CCPDF},
+  me:() => ME, offer:() => OFFER, setOffer:o => {OFFER = o; navBadge()}, setItems:l => {OFFER.items = l}, offers:() => OFFERS, setOffers:l => {OFFERS = l},
+  blank:blankOffer, has:inOffer, add:addToOffer, extras:kpExtras, badge:navBadge, admin:() => ADM.data, signOut:r => {toast(errText(r), 5000); logout()}});
 
 applyStatus(STATUS);
 if (ME) loadMine(); else OFFER = blankOffer();
-FX.init({offer:() => OFFER, save:saveDraft, render(){const y = window.scrollY; render(); window.scrollTo(0, y)}, tr:x => I18.tr(x), lang:() => I18.lang, kpLang, toast});
+KP.start();
+FX.init({offer:() => OFFER, save:KP.touch, render:KP.refresh, tr:x => I18.tr(x), lang:() => I18.lang, kpLang, toast});
 render();
 I18.watch();
 syncServer();
