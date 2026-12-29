@@ -8,7 +8,7 @@ const tok = q => fetch(URL + '/idtoken?' + new URLSearchParams(q)).then(r => r.t
 let bad = 0; const ok = (c, n) => {console.log((c ? 'OK   ' : 'FAIL ') + n); if (!c) bad++};
 srv.stdout.once('data', async () => {
   try {
-    const src = require('fs').readFileSync(path.join(root, 'backend/Code.gs'), 'utf8'), admin = /function adminPass_/.test(src) ? 'mock-admin-pass' : src.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
+    const src = require('fs').readFileSync(path.join(root, 'backend/Code.gs'), 'utf8'), admin = /function adminPass_/.test(src) ? 'mock-admin-pass' : src.match(/ADMIN_PASSWORD = '([^']*)'/)[1], adminLogin = src.match(/ADMIN_LOGIN = '([^']*)'/)[1];
     const g = async (action, q, more) => post({action, credential:await tok(q), ...more});
     ok((await post({action:'status'})).google === ID, 'the site learns the client ID from the server');
 
@@ -49,13 +49,13 @@ srv.stdout.once('data', async () => {
     ok((await post({action:'login', phone:'+905331112233', hash:'H1'})).ok, 'the password still works');
 
     // admin
-    let a = await post({action:'admin', admin}); const P = a.agents.find(x => x.fn === 'Пётр'), G = a.agents.find(x => x.fn === 'Алия');
+    let a = await post({action:'admin', admin, adminLogin}); const P = a.agents.find(x => x.fn === 'Пётр'), G = a.agents.find(x => x.fn === 'Алия');
     ok(P.google === 'да' && !JSON.stringify(a.agents).includes('g1000000'), 'admin sees who uses Google, not the id');
-    await post({action:'block', admin, id:P.id, blocked:true});
+    await post({action:'block', admin, adminLogin, id:P.id, blocked:true});
     ok((await g('google', petr)).error === 'blocked' && (await post({action:'login', phone:'+905331112233', hash:'H1'})).error === 'blocked', 'blocked: neither Google nor password');
-    await post({action:'block', admin, id:P.id, blocked:false}); ok((await g('google', petr)).ok, 'unblocked: Google works again');
-    await post({action:'resetPassword', admin, id:G.id, hash:'NEW'}); ok((await post({action:'login', phone:'+77001112233', hash:'NEW'})).ok, 'the manager can give a Google agent a password');
-    await post({action:'deleteAgent', admin, id:P.id}); ok((await g('google', petr)).error === 'google_new', 'deleted agent is unknown again');
+    await post({action:'block', admin, adminLogin, id:P.id, blocked:false}); ok((await g('google', petr)).ok, 'unblocked: Google works again');
+    await post({action:'resetPassword', admin, adminLogin, id:G.id, hash:'NEW'}); ok((await post({action:'login', phone:'+77001112233', hash:'NEW'})).ok, 'the manager can give a Google agent a password');
+    await post({action:'deleteAgent', admin, adminLogin, id:P.id}); ok((await g('google', petr)).error === 'google_new', 'deleted agent is unknown again');
     ok((await fetch(URL + '/setup').then(x => x.json())).certsAsked === 1, "Google's keys are asked for once an hour, not at every sign-in");
   } catch (e) {ok(false, e.stack)} finally {srv.kill(); console.log(bad ? bad + ' FAILED' : 'ALL OK'); process.exit(bad ? 1 : 0)}
 });

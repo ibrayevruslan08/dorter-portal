@@ -5,6 +5,7 @@ const B = process.env.BASE || 'http://localhost:8766/', API = process.env.API ||
 const LANGS = (process.env.LANGS || 'en,tr,pl,de').split(',');
 const data = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8').replace(/api: *'[^']*'/, "api: '" + API + "'");
 const GS = fs.readFileSync(path.join(__dirname, '..', 'backend', 'Code.gs'), 'utf8'), ADMIN = /function adminPass_/.test(GS) ? 'mock-admin-pass' : GS.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
+const LOGIN = GS.match(/ADMIN_LOGIN = '([^']*)'/)[1];
 fs.mkdirSync(OUT, {recursive:true});
 const CYR = /[А-Яа-яЁё]/;
 (async () => {
@@ -37,7 +38,7 @@ const CYR = /[А-Яа-яЁё]/;
     await p.evaluate(() => {window.__pc = true; navigator.canShare = () => false}); for (const ch of ['telegram', 'viber', 'email', 'other']) {await p.click(`.drw [data-ch=${ch}]`); await p.waitForSelector('.snd-l'); await p.waitForTimeout(200); await check('send ' + ch); if (ch === 'telegram') await shot('send'); await p.click('[data-act=dclose]')}
     if (await p.$('[data-kp=mine]')) {await p.click('.sw:has([data-kp=mine])'); await p.waitForTimeout(300); await ready(); await check('developer contacts only')} const m2 = await p.evaluate(() => CCI18N.missing()); ok(!m2.length, `${L} nothing untranslated in the panel${m2.length ? ' — ' + m2.slice(0, 5).join(' | ') : ''}`);
     await p.goto(B + '#/offers'); await p.waitForTimeout(300); if (await p.$('.drw header [data-act=kp-close]')) {await p.click('.drw header [data-act=kp-close]'); await p.waitForTimeout(400)} await check('my offers');
-    await p.goto(B + '#/admin'); await p.fill('[name=key]', ADMIN); await p.click('#admf button.gold'); await p.waitForSelector('.adm-t'); await p.click('[data-act=atab][data-k=sends]'); await p.waitForTimeout(200); await check('register'); await shot('register', true);
+    await p.goto(B + '#/admin'); await p.fill('[name=login]', LOGIN); await p.fill('[name=key]', ADMIN); await p.click('#admf button.gold'); await p.waitForSelector('.adm-t'); await p.click('[data-act=atab][data-k=sends]'); await p.waitForTimeout(200); await check('register'); await shot('register', true);
     await p.setViewportSize({width:390, height:844}); for (const h of ['#/units', '#/u/ar/C-9', '#/offer']) {await p.goto(B + h); await p.waitForTimeout(500); ok(await wide() <= 392, `${L} phone ${h} width ${await wide()}`)} await shot('m-unit', true);
     // switch back to Russian from the sidebar
     await p.setViewportSize({width:1440, height:900}); await p.goto(B + '#/units'); await p.waitForTimeout(400); await p.click('.side-l [data-l=ru]'); await p.waitForTimeout(400);
