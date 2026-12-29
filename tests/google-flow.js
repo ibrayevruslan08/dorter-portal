@@ -4,6 +4,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), path = requi
 const B = process.env.BASE || 'http://localhost:8766/', API = process.env.API || 'http://localhost:8791/', OUT = process.env.OUT || '/tmp/shots';
 fs.mkdirSync(OUT, {recursive:true});
 const GS = fs.readFileSync(path.join(__dirname, '..', 'backend', 'Code.gs'), 'utf8'), ADMIN = /function adminPass_/.test(GS) ? 'mock-admin-pass' : GS.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
+const LOGIN = GS.match(/ADMIN_LOGIN = '([^']*)'/)[1];
 const data = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8').replace(/api: *'[^']*'/, "api: '" + API + "'");
 const GSI = `window.google = {accounts:{id:{initialize(c){window.__gsi = c}, renderButton(el, o){el.innerHTML = ''; const b = document.createElement('button'); b.type = 'button'; b.className = 'fakeg'; b.style.width = o.width + 'px'; b.textContent = 'Google ' + o.locale; b.onclick = async () => window.__gsi.callback({credential:await (await fetch('${API}idtoken?' + new URLSearchParams(window.__who))).text()}); el.append(b)}}}}`;
 (async () => {
@@ -49,7 +50,7 @@ const GSI = `window.google = {accounts:{id:{initialize(c){window.__gsi = c}, ren
   await Q.click('[data-act=gstep]'); ok(await vis(Q, '[data-mode=greg]'), 'back to a new account'); await Q.click('#dlg .x'); await Q.waitForTimeout(200); await Q.goto(B + '#/login'); await Q.waitForSelector('[data-mode=login]'); ok(true, 'closing the window starts over');
 
   // admin: sees Google, blocks, block works for both ways in
-  const Ad = await mk({}); await Ad.goto(B + '#/admin'); await Ad.fill('[name=key]', ADMIN); await Ad.click('#admf button.gold'); await Ad.waitForSelector('table.adm-t');
+  const Ad = await mk({}); await Ad.goto(B + '#/admin'); await Ad.fill('[name=login]', LOGIN); await Ad.fill('[name=key]', ADMIN); await Ad.click('#admf button.gold'); await Ad.waitForSelector('table.adm-t');
   ok((await Ad.textContent('tr:has-text("aliya@gmail.com")')).includes('вход через Google'), 'admin sees who signs in with Google'); await Ad.screenshot({path:OUT + '/g-admin.png'});
   await Ad.click('tr:has-text("aliya@gmail.com") [data-act=ablock]'); await Ad.waitForSelector('tr.blk'); await A2.reload(); await A2.waitForTimeout(900); ok((await hash(A2)) === '#/', 'blocked agent is signed out');
   const A4 = await mk(aliya); await open(A4); await A4.click('.fakeg'); await A4.waitForFunction(() => document.querySelector('#autherr').textContent); ok((await A4.textContent('#autherr')).includes('приостановлен'), 'blocked agent cannot come back through Google');

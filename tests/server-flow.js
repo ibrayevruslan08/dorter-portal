@@ -2,6 +2,7 @@
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path');
 const B = process.env.BASE || 'http://localhost:8766/', API = process.env.API || 'http://localhost:8790/', OUT = process.env.OUT || '/tmp/shots';
 const ADMIN = (fs.readFileSync(path.join(__dirname, '..', 'backend', 'Code.gs'), 'utf8').match(/ADMIN_PASSWORD = '([^']*)'/) || [])[1];
+const LOGIN = fs.readFileSync(path.join(__dirname, '..', 'backend', 'Code.gs'), 'utf8').match(/ADMIN_LOGIN = '([^']*)'/)[1];
 const data = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8').replace(/api: *'[^']*'/, "api: '" + API + "'");
 (async () => {
   const b = await chromium.launch(); const errs = [];
@@ -39,8 +40,10 @@ const data = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8').repl
   // KP visible on device B
   await Bp.goto(B + '#/offers'); await Bp.reload(); await Bp.waitForTimeout(1500); ok((await Bp.$$eval('.oc', x => x.length)) >= 1, 'KP synced to second device: ' + await Bp.$$eval('.oc', x => x.length));
   // admin
-  await Ad.goto(B + '#/admin'); await Ad.waitForTimeout(400); await Ad.fill('[name=key]', 'bad'); await Ad.click('#admf button.gold'); await Ad.waitForTimeout(700); ok((await Ad.textContent('.err')).includes('Неверный'), 'admin wrong password');
-  await Ad.fill('[name=key]', ADMIN); await Ad.click('#admf button.gold'); await Ad.waitForTimeout(900);
+  await Ad.goto(B + '#/admin'); await Ad.waitForTimeout(400); await Ad.fill('[name=login]', LOGIN); await Ad.fill('[name=key]', 'bad'); await Ad.click('#admf button.gold'); await Ad.waitForTimeout(700); ok((await Ad.textContent('.err')).includes('Неверный'), 'admin wrong password');
+  ok((await Ad.inputValue('[name=login]')) === LOGIN && !(await Ad.inputValue('[name=key]')), 'the login stays after a mistake, the password is cleared');
+  await Ad.fill('[name=login]', 'nobody'); await Ad.fill('[name=key]', ADMIN); await Ad.click('#admf button.gold'); await Ad.waitForTimeout(700); ok((await Ad.textContent('.err')).includes('Неверный логин'), 'the right password with another login is refused');
+  await Ad.fill('[name=login]', ' ' + LOGIN + ' '); await Ad.fill('[name=key]', ADMIN); await Ad.click('#admf button.gold'); await Ad.waitForTimeout(900);
   const t = await Ad.textContent('main'); ok(t.includes('Aliya Almas') && t.includes('aliya@example.com') && t.includes('+77758987677'), 'admin sees agent with phone and email');
   ok((await Ad.textContent('.adm-k div:nth-child(3) b')) !== '0', 'admin KP count ' + await Ad.textContent('.adm-k div:nth-child(3) b'));
   await Ad.screenshot({path:OUT + '/adm-agents.png'});

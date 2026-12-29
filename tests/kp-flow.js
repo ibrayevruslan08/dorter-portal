@@ -3,6 +3,7 @@
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path');
 const B = process.env.BASE || 'http://localhost:8766/', API = process.env.API || 'http://localhost:8790/', OUT = process.env.OUT || '/tmp/shots';
 const GS = fs.readFileSync(path.join(__dirname, '..', 'backend', 'Code.gs'), 'utf8'), ADMIN = /function adminPass_/.test(GS) ? 'mock-admin-pass' : GS.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
+const LOGIN = GS.match(/ADMIN_LOGIN = '([^']*)'/)[1];
 const data = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8').replace(/api: *'[^']*'/, "api: '" + API + "'");
 const DEVTEL = /phones: *\[ *\[/.test(data); // the developer's own phone in data.js
 fs.mkdirSync(OUT, {recursive:true});
@@ -95,7 +96,7 @@ async function run(b, T){
   if (process.env.ONLY) {await b.close(); process.exit(fails ? 1 : 0)}
   const c = await b.newContext({viewport:{width:1440, height:900}, locale:'ru-RU'}); await c.grantPermissions(['clipboard-read', 'clipboard-write']); await c.route('**/data.js*', r => r.fulfill({body:data, contentType:'application/javascript'}));
   const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); const wait = ms => p.waitForTimeout(ms);
-  await p.goto(B + '#/admin'); await p.fill('[name=key]', ADMIN); await p.click('#admf button.gold'); await p.waitForSelector('.adm-t'); await p.click('[data-act=atab][data-k=sends]'); await p.waitForSelector('.regv');
+  await p.goto(B + '#/admin'); await p.fill('[name=login]', LOGIN); await p.fill('[name=key]', ADMIN); await p.click('#admf button.gold'); await p.waitForSelector('.adm-t'); await p.click('[data-act=atab][data-k=sends]'); await p.waitForSelector('.regv');
   const n = await p.$$eval('.rlog>div', x => x.length), t = await p.textContent('.regv'); ok(n >= 10 && t.includes('Анна Ким') && t.includes('Telegram') && t.includes('логотип агентства') && t.includes('телефон') && t.includes('компьютер'), 'sends of both agents: ' + n); await p.screenshot({path:OUT + '/kp-register.png', fullPage:true});
   await p.fill('[data-kpreg=q]', 'nobody'); await wait(150); ok((await p.textContent('.rlog')).includes('Ничего') && await p.evaluate(() => document.activeElement.dataset.kpreg === 'q'), 'search'); await p.fill('[data-kpreg=q]', '');
   if (await p.$('[data-kpreg=p]')) {const per = []; for (const v of await p.$$eval('[data-kpreg=p] option', x => x.map(o => o.value).filter(v => v !== 'all'))) {await p.selectOption('[data-kpreg=p]', v); await wait(120); per.push(await p.$$eval('.rlog>div', x => x.length))} ok(per.some(x => x) && per.every(x => x <= n) && (per.length === 1 || per.some(x => x < n)), 'project filter: ' + per); await p.selectOption('[data-kpreg=p]', 'all')} else ok(await p.evaluate(() => new Set(Object.values(window[Object.keys(window).find(k => /^[A-Z]+APP$/.test(k))].UK).map(u => u.pid)).size === 1), 'one project: no project filter');
